@@ -2405,14 +2405,21 @@ public:
   struct Vertex_pair_point_map
   {
     typedef Vertex_index_pair                  key_type;
-    typedef Point                              value_type;
-    typedef const Point&                       reference;
+    typedef Point_3                            value_type;
+    typedef const Point_3&                     reference;
     typedef boost::readable_property_map_tag   category;
 
-    friend reference get(const Vertex_pair_point_map&, const key_type& p)
+
+    Vertex_pair_point_map(const Triangulation_3* tr_ptr)
+      : tr_ptr(tr_ptr)
+    {}
+
+    friend reference get(const Vertex_pair_point_map& m, const key_type& p)
     {
-      return p.first->point();
+      return m.tr_ptr->construct_point(p.first->point());
     }
+
+    const Triangulation_3* tr_ptr;
   };
 
   void reorder_vertices()
@@ -2432,7 +2439,7 @@ public:
 
     typedef Spatial_sort_traits_adapter_3<Geom_traits, Vertex_pair_point_map> Hilbert_traits;
     CGAL::hilbert_sort(sorted.begin(), sorted.end(),
-                       Hilbert_traits(Vertex_pair_point_map(), geom_traits()));
+                       Hilbert_traits(Vertex_pair_point_map(this), geom_traits()));
 
     // p[k] = slot whose current content must end up in slot k
     std::vector<std::size_t> p(n);
