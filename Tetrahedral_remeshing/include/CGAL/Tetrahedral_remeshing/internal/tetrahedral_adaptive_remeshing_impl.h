@@ -620,6 +620,8 @@ public:
   void remesh(const std::size_t& max_it,
               const Remeshing_steps& steps)
   {
+    m_c3t3.triangulation().reorder_vertices();
+
     std::size_t it_nb = 0;
     while (it_nb < max_it)
     {
@@ -630,7 +632,10 @@ public:
       if (!resolution_reached())
       {
         if(steps.do_split)
+        {
           split();
+          m_c3t3.triangulation().reorder_vertices();
+        }
         if(steps.do_collapse)
           collapse();
       }
