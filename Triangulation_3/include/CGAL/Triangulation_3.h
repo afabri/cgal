@@ -2416,7 +2416,7 @@ public:
 
     friend reference get(const Vertex_pair_point_map& m, const key_type& p)
     {
-      return m.tr_ptr->construct_point(p.first->point());
+      return m.tr_ptr->construct_point(m.tr_ptr->point(p.first));
     }
 
     const Triangulation_3* tr_ptr;
