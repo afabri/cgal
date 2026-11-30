@@ -35,6 +35,16 @@
 #include <optional>
 #include <boost/container/small_vector.hpp>
 
+#ifdef CGAL_TETRAHEDRAL_REMESHING_SPATIAL_SORT
+#include <CGAL/hilbert_sort.h>
+#include <CGAL/Spatial_sort_traits_adapter_3.h>
+#include <CGAL/property_map.h>
+#include <CGAL/Real_timer.h>
+#include <algorithm>
+#include <cstdint>
+#include <numeric>
+#endif
+
 namespace CGAL
 {
 namespace Tetrahedral_remeshing
@@ -617,11 +627,181 @@ public:
     return m_c3t3.triangulation();
   }
 
+#ifdef CGAL_TETRAHEDRAL_REMESHING_SPATIAL_SORT
+  // Rebuilds the triangulation so that its vertices are stored in Hilbert
+  // order, and its cells sorted by their lowest ranked vertex.
+  // Splits allocate new simplices wherever the compact containers have room,
+  // so after a few thousand operations, simplices that are close in space are
+  // far apart in memory, and every circulation around an edge or a vertex
+  // misses the cache. This restores locality. It changes neither the geometry
+  // nor the combinatorics, only the storage order (and thus the processing
+  // order of the following steps).
+  // Requires vertex and cell bases with time stamps (true for the default
+  // remeshing and Mesh_3 bases).
+  void spatial_sort_triangulation()
+  {
+    if (tr().dimension() != 3)
+      return;
+
+#ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
+    std::cout << "Spatial sort of the triangulation...";
+    std::cout.flush();
+    CGAL::Real_timer timer;
+    timer.start();
+#endif
+
+    using Gt = typename Tr::Geom_traits;
+    using Point_3 = typename Gt::Point_3;
+
+    Tr& tr0 = tr();
+
+    // 1. Hilbert order of the finite vertices
+    std::vector<Vertex_handle> vertices;
+    vertices.reserve(tr0.number_of_vertices());
+    std::vector<Point_3> points;
+    points.reserve(tr0.number_of_vertices());
+    for (Vertex_handle v : tr0.finite_vertex_handles())
+    {
+      vertices.push_back(v);
+      points.push_back(point(v->point()));
+    }
+    std::vector<std::size_t> order(vertices.size());
+    std::iota(order.begin(), order.end(), std::size_t(0));
+    using Pmap = typename CGAL::Pointer_property_map<Point_3>::type;
+    using Sort_traits = CGAL::Spatial_sort_traits_adapter_3<Gt, Pmap>;
+    CGAL::hilbert_sort(order.begin(), order.end(),
+                       Sort_traits(CGAL::make_property_map(points), tr0.geom_traits()));
+
+    // old handles -> new handles, indexed by time stamps
+    std::size_t max_vts = 0;
+    for (Vertex_handle v : tr0.all_vertex_handles())
+      max_vts = (std::max)(max_vts, v->time_stamp());
+    std::vector<Vertex_handle> new_vertex(max_vts + 1);
+    std::vector<std::uint32_t> rank(max_vts + 1, 0); // 0 for the infinite vertex
+
+    Tr tr1(tr0.geom_traits());
+    auto& tds1 = tr1.tds();
+    tds1.clear();
+    tds1.set_dimension(3);
+
+    const Vertex_handle inf1 = tds1.create_vertex();
+    new_vertex[tr0.infinite_vertex()->time_stamp()] = inf1;
+
+    std::uint32_t r = 1;
+    for (std::size_t i : order)
+    {
+      const Vertex_handle v0 = vertices[i];
+      const Vertex_handle v1 = tds1.create_vertex();
+      v1->set_point(v0->point());
+      v1->set_dimension(v0->in_dimension());
+      v1->set_index(v0->index());
+      new_vertex[v0->time_stamp()] = v1;
+      rank[v0->time_stamp()] = r++;
+    }
+
+    // 2. cells sorted by their lowest ranked finite vertex
+    std::vector<std::pair<std::uint32_t, Cell_handle>> cells;
+    cells.reserve(tr0.number_of_cells());
+    std::size_t max_cts = 0;
+    for (Cell_handle c : tr0.all_cell_handles())
+    {
+      std::uint32_t key = (std::numeric_limits<std::uint32_t>::max)();
+      for (int i = 0; i < 4; ++i)
+      {
+        const std::uint32_t ri = rank[c->vertex(i)->time_stamp()];
+        if (ri != 0 && ri < key)
+          key = ri;
+      }
+      cells.emplace_back(key, c);
+      max_cts = (std::max)(max_cts, c->time_stamp());
+    }
+    std::stable_sort(cells.begin(), cells.end(),
+                     [](const auto& a, const auto& b) { return a.first < b.first; });
+
+    std::vector<Cell_handle> new_cell(max_cts + 1);
+    std::vector<bool> selected;
+    selected.reserve(cells.size());
+    for (const auto& kc : cells)
+    {
+      const Cell_handle c0 = kc.second;
+      const Cell_handle c1 = tds1.create_cell(new_vertex[c0->vertex(0)->time_stamp()],
+                                              new_vertex[c0->vertex(1)->time_stamp()],
+                                              new_vertex[c0->vertex(2)->time_stamp()],
+                                              new_vertex[c0->vertex(3)->time_stamp()]);
+      c1->set_subdomain_index(c0->subdomain_index());
+      for (int i = 0; i < 4; ++i)
+        c1->set_surface_patch_index(i, c0->surface_patch_index(i));
+      new_cell[c0->time_stamp()] = c1;
+      selected.push_back(get(m_cell_selector, c0));
+    }
+    for (const auto& kc : cells)
+    {
+      const Cell_handle c0 = kc.second;
+      const Cell_handle c1 = new_cell[c0->time_stamp()];
+      for (int i = 0; i < 4; ++i)
+      {
+        c1->set_neighbor(i, new_cell[c0->neighbor(i)->time_stamp()]);
+        c1->vertex(i)->set_cell(c1);
+      }
+    }
+    tr1.set_infinite_vertex(inf1);
+
+    // 3. complex edges and corners are stored by vertex handles
+    std::vector<std::tuple<Vertex_handle, Vertex_handle, Curve_index>> complex_edges;
+    for (const Edge& e : m_c3t3.edges_in_complex())
+      complex_edges.emplace_back(new_vertex[e.first->vertex(e.second)->time_stamp()],
+                                 new_vertex[e.first->vertex(e.third)->time_stamp()],
+                                 m_c3t3.curve_index(e));
+    std::vector<std::pair<Vertex_handle, Corner_index>> corners;
+    for (Vertex_handle v : m_c3t3.vertices_in_complex())
+      corners.emplace_back(new_vertex[v->time_stamp()], m_c3t3.corner_index(v));
+
+    for (Vertex_handle& v : m_far_points)
+      v = new_vertex[v->time_stamp()];
+
+    // 4. cell selector and visitor : old cells are replaced by new cells
+    std::size_t k = 0;
+    for (const auto& kc : cells)
+    {
+      const Cell_handle c0 = kc.second;
+      const Cell_handle c1 = new_cell[c0->time_stamp()];
+      if (selected[k])
+        put(m_cell_selector, c0, false);
+      put(m_cell_selector, c1, bool(selected[k]));
+      m_visitor.after_add_cell(c0, c1);
+      ++k;
+    }
+
+    // 5. rebuild the complex on the new triangulation
+    C3t3 c3t3;
+    c3t3.triangulation().swap(tr1);
+    c3t3.rescan_after_load_of_triangulation(); // counts cells and facets, adds corners
+    for (const auto& [v, index] : corners)
+    {
+      c3t3.remove_from_complex(v);
+      c3t3.add_to_complex(v, index);
+    }
+    for (const auto& [v1, v2, index] : complex_edges)
+      c3t3.add_to_complex(v1, v2, index);
+
+    m_c3t3.swap(c3t3);
+    // c3t3 now holds the old triangulation, destroyed here
+
+#ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
+    timer.stop();
+    std::cout << " done (" << timer.time() << " seconds)." << std::endl;
+#endif
+  }
+#endif // CGAL_TETRAHEDRAL_REMESHING_SPATIAL_SORT
+
   void remesh(const std::size_t& max_it,
               const Remeshing_steps& steps)
   {
+#ifdef CGAL_TETRAHEDRAL_REMESHING_SPATIAL_SORT
+      spatial_sort_triangulation();
+#else
     m_c3t3.triangulation().reorder_vertices();
-
+#endif
     std::size_t it_nb = 0;
     while (it_nb < max_it)
     {
@@ -629,12 +809,17 @@ public:
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
       std::cout << "# Iteration " << it_nb << " #" << std::endl;
 #endif
+
       if (!resolution_reached())
       {
         if(steps.do_split)
         {
           split();
+#ifdef CGAL_TETRAHEDRAL_REMESHING_SPATIAL_SORT
+          spatial_sort_triangulation();
+#else
           m_c3t3.triangulation().reorder_vertices();
+#endif
         }
         if(steps.do_collapse)
           collapse();
