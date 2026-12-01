@@ -13,6 +13,10 @@ create_single_source_cgal_program("tetrahedral_remeshing_with_features.cpp")
 create_single_source_cgal_program("tetrahedral_remeshing_of_one_subdomain.cpp")
 create_single_source_cgal_program("tetrahedral_remeshing_from_mesh.cpp")
 
+add_executable(tet_remeshing_benchmark_ss tetrahedral_remeshing_from_mesh.cpp)
+target_link_libraries(tet_remeshing_benchmark_ss PUBLIC CGAL::CGAL)
+target_compile_definitions(tet_remeshing_benchmark_ss PUBLIC CGAL_TETRAHEDRAL_REMESHING_SPATIAL_SORT)
+
 # Concurrent Mesh_3
 option(CGAL_ACTIVATE_CONCURRENT_MESH_3 "Activate parallelism in Mesh_3" OFF)
 if(CGAL_ACTIVATE_CONCURRENT_MESH_3 OR "$ENV{CGAL_ACTIVATE_CONCURRENT_MESH_3}")
