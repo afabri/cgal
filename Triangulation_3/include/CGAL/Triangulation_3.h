@@ -1326,7 +1326,8 @@ protected:
   template < class InputIterator >
   bool infinite_vertex_in_range(InputIterator first, InputIterator beyond) const;
 
-  // - c is the current cell, which must be in conflict.
+  // Sequential version.
+  // - d is the initial cell, which must be in conflict.
   // - tester is the function object that tests if a cell is in conflict.
   template <class Conflict_test,
             class OutputIteratorBoundaryFacets,
@@ -1339,8 +1340,86 @@ protected:
                  const Conflict_test& tester,
                  Triple<OutputIteratorBoundaryFacets,
                  OutputIteratorCells,
+                 OutputIteratorInternalFacets> it) const
+  {
+    CGAL_precondition(dimension()>=2);
+    CGAL_precondition(tester(d));
+
+    typedef boost::container::small_vector<Cell_handle,64> SV;
+    SV sv;
+    std::stack<Cell_handle, SV > cell_stack(sv);
+
+    cell_stack.push(d);
+    d->tds_data().mark_in_conflict();
+    *it.second++ = d;
+
+    const int nb_neighbors = dimension() + 1;
+    do
+    {
+      Cell_handle c = cell_stack.top();
+      cell_stack.pop();
+
+      for(int i=0; i<nb_neighbors; ++i)
+      {
+        Cell_handle test = c->neighbor(i);
+
+        // A clear cell is visited for the first time: classify it.
+        if(test->tds_data().is_clear())
+        {
+          if(tester(test))
+          {
+            cell_stack.push(test);
+            test->tds_data().mark_in_conflict();
+            *it.second++ = test;
+          }
+          else
+          {
+            test->tds_data().mark_on_boundary();
+          }
+        }
+
+        if(test->tds_data().is_in_conflict())
+        {
+          // Internal facet, reported once (from its smaller cell).
+          if(c < test)
+            *it.third++ = Facet(c, i);
+        }
+        else
+        {
+          // Boundary facet.
+          *it.first++ = Facet(c, i);
+        }
+      }
+    }
+    while(!cell_stack.empty());
+
+    return it;
+  }
+
+  // Parallel version.
+  // - d is the initial cell, which must be in conflict.
+  // - tester is the function object that tests if a cell is in conflict.
+  // - if could_lock_zone is not null, cells are locked as they are visited,
+  //   and *could_lock_zone is set to false (and the search stopped) as soon
+  //   as a lock fails.
+  // - if this_facet_must_be_in_the_cz and the_facet_is_in_its_cz are not null,
+  //   *the_facet_is_in_its_cz reports whether that facet is internal or
+  //   boundary to the conflict zone.
+  // `could_lock_zone` has no default value, so that calls with three
+  // arguments select the sequential overload above.
+  template <class Conflict_test,
+            class OutputIteratorBoundaryFacets,
+            class OutputIteratorCells,
+            class OutputIteratorInternalFacets>
+  Triple<OutputIteratorBoundaryFacets,
+         OutputIteratorCells,
+         OutputIteratorInternalFacets>
+  find_conflicts(Cell_handle d,
+                 const Conflict_test& tester,
+                 Triple<OutputIteratorBoundaryFacets,
+                 OutputIteratorCells,
                  OutputIteratorInternalFacets> it,
-                 bool *could_lock_zone = nullptr,
+                 bool *could_lock_zone,
                  const Facet *this_facet_must_be_in_the_cz = nullptr,
                  bool *the_facet_is_in_its_cz = nullptr) const
   {

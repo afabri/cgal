@@ -673,33 +673,38 @@ public:
     std::vector<Facet> facets;
     facets.reserve(64);
 
+    // Use the parallel version of `Tr_Base::find_conflicts()` only if a lock
+    // is requested or if a facet has to be searched for in the conflict zone.
+    const bool use_parallel_version =
+      could_lock_zone != nullptr ||
+      (this_facet_must_be_in_the_cz != nullptr && the_facet_is_in_its_cz != nullptr);
+
+    auto find_conflicts_in_base = [&](const auto& tester)
+    {
+      auto it = make_triple(std::back_inserter(facets),
+                            std::back_inserter(cells),
+                            ifit);
+      return use_parallel_version
+             ? Tr_Base::find_conflicts(c, tester, it,
+                                       could_lock_zone,
+                                       this_facet_must_be_in_the_cz,
+                                       the_facet_is_in_its_cz).third
+             : Tr_Base::find_conflicts(c, tester, it).third;
+    };
+
     if(dimension() == 2)
     {
       Conflict_tester_2 tester(p, this);
       if(! tester(c))
         return make_triple(bfit, cit, ifit);
-
-      ifit = Tr_Base::find_conflicts(c, tester,
-                                     make_triple(std::back_inserter(facets),
-                                                 std::back_inserter(cells),
-                                                 ifit),
-                                     could_lock_zone,
-                                     this_facet_must_be_in_the_cz,
-                                     the_facet_is_in_its_cz).third;
+      ifit = find_conflicts_in_base(tester);
     }
     else
     {
       Conflict_tester_3 tester(p, this);
       if(! tester(c))
         return make_triple(bfit, cit, ifit);
-
-      ifit = Tr_Base::find_conflicts(c, tester,
-                                     make_triple(std::back_inserter(facets),
-                                                 std::back_inserter(cells),
-                                                 ifit),
-                                     could_lock_zone,
-                                     this_facet_must_be_in_the_cz,
-                                     the_facet_is_in_its_cz).third;
+      ifit = find_conflicts_in_base(tester);
     }
 
     // Reset the conflict flag on the boundary.

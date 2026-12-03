@@ -553,22 +553,21 @@ public:
     std::vector<Facet> facets;
     facets.reserve(64);
 
+    // Use the parallel version of `Tr_Base::find_conflicts()` only if a lock is requested.
+    auto find_conflicts_in_base = [&](const auto& tester)
+    {
+      auto it = make_triple(std::back_inserter(facets),
+                            std::back_inserter(cells),
+                            ifit);
+      return could_lock_zone
+             ? Tr_Base::find_conflicts(c, tester, it, could_lock_zone).third
+             : Tr_Base::find_conflicts(c, tester, it).third;
+    };
+
     if(dimension() == 2)
-    {
-      Conflict_tester_2 tester(p, this);
-      ifit = Tr_Base::find_conflicts(c, tester,
-                                     make_triple(std::back_inserter(facets),
-                                                 std::back_inserter(cells),
-                                                 ifit), could_lock_zone).third;
-    }
+      ifit = find_conflicts_in_base(Conflict_tester_2(p, this));
     else
-    {
-      Conflict_tester_3 tester(p, this);
-      ifit = Tr_Base::find_conflicts(c, tester,
-                                     make_triple(std::back_inserter(facets),
-                                                 std::back_inserter(cells),
-                                                 ifit), could_lock_zone).third;
-    }
+      ifit = find_conflicts_in_base(Conflict_tester_3(p, this));
 
     // Reset the conflict flag on the boundary.
     for(typename std::vector<Facet>::iterator fit=facets.begin();
