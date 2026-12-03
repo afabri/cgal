@@ -2424,18 +2424,19 @@ public:
 
   void reorder_vertices()
   {
-    // Slots in current container order
-    std::vector<Vertex_handle> slots;
-    slots.reserve(number_of_vertices());
+    CC
+    // vertices in current container order
+    std::vector<Vertex_handle> vertices;
+    vertices.reserve(number_of_vertices());
     for (Vertex_handle vh : finite_vertex_handles())
-      slots.push_back(vh);
-    const std::size_t n = slots.size();
+      vertices.push_back(vh);
+    const std::size_t n = vertices.size();
     if (n < 2) return;
 
     std::vector<Vertex_index_pair> sorted;
     sorted.reserve(n);
     for (std::size_t i = 0; i < n; ++i)
-      sorted.emplace_back(slots[i], static_cast<int>(i));
+      sorted.emplace_back(vertices[i], static_cast<int>(i));
 
     typedef Spatial_sort_traits_adapter_3<Geom_traits, Vertex_pair_point_map> Hilbert_traits;
     CGAL::hilbert_sort(sorted.begin(), sorted.end(),
@@ -2454,7 +2455,7 @@ public:
     // Vertex address -> old slot index (sorted vector + binary search)
     std::vector<std::pair<const Vertex*, std::size_t>> addr(n);
     for (std::size_t i = 0; i < n; ++i)
-      addr[i] = std::make_pair(static_cast<const Vertex*>(&*slots[i]), i);
+      addr[i] = std::make_pair(static_cast<const Vertex*>(&*vertices[i]), i);
     std::sort(addr.begin(), addr.end());
     auto old_slot_of = [&](Vertex_handle v) -> std::size_t {
       const Vertex* vp = &*v;
@@ -2470,7 +2471,7 @@ public:
       for (int i = 0; i <= dim; ++i) {
         const std::size_t s = old_slot_of(c->vertex(i));
         if (s != n)
-          c->set_vertex(i, slots[inv[s]]);
+          c->set_vertex(i, vertices[inv[s]]);
       }
 
     // 2. Apply the permutation new[k] = old[p[k]], cycle by cycle, moving
@@ -2479,14 +2480,14 @@ public:
     for (std::size_t k = 0; k < n; ++k) {
       if (done[k]) continue;
       if (p[k] == k) { done[k] = 1; continue; }
-      Vertex tmp = *slots[k];
+      Vertex tmp = *vertices[k];
       std::size_t j = k;
       while (p[j] != k) {
-        *slots[j] = *slots[p[j]];
+        *vertices[j] = *vertices[p[j]];
         done[j] = 1;
         j = p[j];
       }
-      *slots[j] = tmp;
+      *vertices[j] = tmp;
       done[j] = 1;
     }
 
