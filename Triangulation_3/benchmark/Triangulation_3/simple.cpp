@@ -3,7 +3,7 @@
 //#define CGAL_USE_SSE2_MAX
 //#define CGAL_MSVC_USE_STD_FABS  // use this one with precise
 
-// #define CGAL_TDS3_BRANCHLESS_INDEX
+#define CGAL_TDS3_BRANCHLESS_INDEX
 
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 

@@ -73,16 +73,28 @@ public:
 
   bool has_vertex(Vertex_handle v) const
   {
-    return (V[0] == v) || (V[1] == v) || (V[2]== v) || (V[3]== v);
+    return (V[0] == v) | (V[1] == v) | (V[2]== v) | (V[3]== v);
   }
 
   bool has_vertex(Vertex_handle v, int & i) const
     {
+#ifdef CGAL_TDS3_BRANCHLESS_INDEX
+      // Branch-free: same table as index(Vertex_handle).
+      // On success i is the first matching slot, as in the branchy version.
+      // On failure i is set to 3 (unspecified) instead of being left untouched.
+      static constexpr signed char first_match[8] = {3, 0, 1, 0, 2, 0, 1, 0};
+      const unsigned m =  unsigned(v == V[0])
+                       | (unsigned(v == V[1]) << 1)
+                       | (unsigned(v == V[2]) << 2);
+      i = first_match[m];
+      return (m != 0) | (v == V[3]);
+#else
       if (v == V[0]) { i = 0; return true; }
       if (v == V[1]) { i = 1; return true; }
       if (v == V[2]) { i = 2; return true; }
       if (v == V[3]) { i = 3; return true; }
       return false;
+#endif
     }
 
   int index(Vertex_handle v) const
@@ -102,7 +114,7 @@ public:
     if (v == V[2]) { return 2; }
     CGAL_assertion( v == V[3] );
     return 3;
-    #endif
+#endif
   }
 
   Cell_handle neighbor(int i) const
@@ -113,16 +125,25 @@ public:
 
   bool has_neighbor(Cell_handle n) const
   {
-    return (N[0] == n) || (N[1] == n) || (N[2] == n) || (N[3] == n);
+    return (N[0] == n) | (N[1] == n) | (N[2] == n) | (N[3] == n);
   }
 
   bool has_neighbor(Cell_handle n, int & i) const
   {
+#ifdef CGAL_TDS3_BRANCHLESS_INDEX
+      static constexpr signed char first_match[8] = {3, 0, 1, 0, 2, 0, 1, 0};
+      const unsigned m =  unsigned(n == N[0])
+                       | (unsigned(n == N[1]) << 1)
+                       | (unsigned(n == N[2]) << 2);
+      i = first_match[m];
+      return (m != 0) | (n == N[3]);
+#else
     if(n == N[0]){ i = 0; return true; }
     if(n == N[1]){ i = 1; return true; }
     if(n == N[2]){ i = 2; return true; }
     if(n == N[3]){ i = 3; return true; }
     return false;
+#endif
   }
 
   int index(Cell_handle n) const
