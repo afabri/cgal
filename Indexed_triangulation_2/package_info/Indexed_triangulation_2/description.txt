@@ -1,0 +1,2 @@
+Two-dimensional triangulations in an index-based data structure with property maps, manipulated with free functions:
+Delaunay, regular, constrained, constrained with a hierarchy of polyline constraints, and periodic.

@@ -57,6 +57,12 @@ struct Non_manifold_tag {};
 struct Manifold_tag {};
 struct Manifold_with_boundary_tag {};
 
+// For 2D triangulations
+struct No_constraint_intersection_tag{};
+struct No_constraint_intersection_requiring_constructions_tag{};
+struct Exact_intersections_tag{}; // to be used with an exact number type
+struct Exact_predicates_tag{}; // to be used with filtered exact number
+
 // A function that asserts a specific compile time tag
 // forcing its two arguments to have equal type.
 template <class Base>

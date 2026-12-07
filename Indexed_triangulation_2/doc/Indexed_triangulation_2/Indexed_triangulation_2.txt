@@ -1,0 +1,526 @@
+namespace CGAL {
+/*!
+
+\mainpage User Manual
+\anchor Chapter_Indexed_2D_Triangulations
+
+\cgalAutoToc
+\authors Andreas Fabri
+
+\cgalFigureBegin{ITR2_variants,itr2_variants.png}
+The four kinds of triangulations of this package, built by the code of this
+package: a Delaunay triangulation, a regular triangulation (circles of radius
+the square root of the weights; hidden points are crossed), a constrained
+Delaunay triangulation with a hierarchy of polyline constraints (in red,
+an outer square, a square hole, and a polyline crossing the hole), and a
+periodic Delaunay triangulation of the flat torus, drawn in the domain.
+\cgalFigureEnd
+
+\section ITR2_Introduction Introduction
+
+This package provides two-dimensional triangulations designed from scratch,
+without backward compatibility with the packages \ref PkgTriangulation2 and
+\ref PkgPeriodic2Triangulation2, whose classes grew over more than twenty years.
+Five ideas shape it:
+
+- **Indices and property maps.** As in `Surface_mesh`, vertices and faces are
+  indices, and everything stored per element, the connectivity included, is a
+  property of the data structure. There are no vertex and face base classes:
+  user data, weights, constraint flags, periodic offsets and hidden vertices
+  are all properties, created when they are needed.
+- **Free functions.** The classes hold state and have few member functions.
+  Navigation, point location, insertion, constraints and validity checks are
+  free functions, found by argument-dependent lookup, like the BGL API of
+  `Surface_mesh`. The traits class `TDS_2_traits` plays the role of
+  `boost::graph_traits`.
+- **Two orthogonal policies.** A triangulation combines a *space*, everything
+  that depends on the domain (the plane with its infinite vertex, the flat
+  torus), with a *variant*, everything that depends on the kind of
+  triangulation (Delaunay, regular, constrained, constrained with a hierarchy
+  of constraints). There is one class, `Indexed_triangulation_2`, and the
+  usual triangulations are aliases.
+- **One insertion and one removal pipeline.** Point location, the
+  combinatorial operation and the repair by flips are written once. The
+  variant only says what to do with an edge opposite to a new vertex (keep it,
+  flip it, hide a vertex), and the space only says which flips its geometry
+  imposes or forbids. Removal fills the hole of a vertex with ear flips, the
+  variant choosing the ears.
+- **Data follows the operations.** Every combinatorial operation takes a
+  visitor which is told how vertex and edge positions moved, so that data
+  stored per face position (offsets, constraint flags, hidden vertices) is
+  maintained by the operations of the data structure, instead of by copies
+  of these operations in each derived class.
+
+\section ITR2_Definitions Definitions
+
+A two-dimensional triangulation of a set of points is a simplicial complex
+whose vertices are the points and whose faces are triangles. In this package,
+as in \ref PkgTDS2, the data structure always represents a closed surface:
+
+- the triangulation of points of the plane is completed by an *infinite
+  vertex*, adjacent to the vertices of the convex hull; the *infinite faces*
+  and *infinite edges* are those incident to it. The data structure is then a
+  combinatorial sphere.
+- the triangulation of points of the flat torus has no infinite element; the
+  data structure is a torus.
+
+The vertices of a face are indexed 0, 1 and 2 in counterclockwise order. The
+neighbor `i` of a face is the face opposite to its vertex `i`, and the edge
+`(f, i)` is the edge of `f` opposite to its vertex `i`. The functions
+`ccw(i)` and `cw(i)` give the next indices counterclockwise and clockwise.
+
+The *dimension* of the data structure is -2 when it is empty. For points of
+the plane it is -1 for the infinite vertex alone, 0 for one point, 1 when the
+points are collinear (the faces are then edges, forming a cycle through the
+infinite vertex), and 2 otherwise. A periodic triangulation always has
+dimension 2.
+
+\section ITR2_TDS The Triangulation Data Structure
+
+\subsection ITR2_TDS_Indices Indices and Property Maps
+
+`Indexed_triangulation_data_structure_2` stores vertices and faces as indices,
+`Vertex_index` and `Face_index`, which default-construct to the null element.
+Every datum is a named property, stored in an array per kind of element:
+`"v:face"`, `"f:vertices"` and `"f:neighbors"` hold the connectivity, and
+`"v:removed"` and `"f:removed"` the removal flags. Users add their own:
+
+\code{.cpp}
+auto label = tds.add_property_map<Vertex_index, int>("v:label", -1).first;
+put(label, v, 3);
+\endcode
+
+A property map is a handle on its array: it stays valid as long as the
+property is not removed and the data structure is not destroyed, and moving
+or swapping the data structure keeps it valid.
+
+\subsection ITR2_TDS_Functions Free Functions and Traits
+
+The member functions are low level: element creation and removal, the
+dimension, incidences, ranges and property maps. The API is a set of free
+functions: `vertex(f, i, tds)`, `neighbor(f, i, tds)`, `face(v, tds)`,
+`index()`, `mirror_index()`, `mirror_vertex()`, `faces_around_vertex()`,
+`vertices_around_vertex()`, `degree()`, and so on. Generic code written against
+`TDS_2_traits` and these functions runs on the data structure as well as on
+the triangulations of this package, which provide the nested types read by
+the primary template of `TDS_2_traits`.
+
+\subsection ITR2_TDS_Removal Removal, Garbage, and Isolated Vertices
+
+Removing an element only marks it; the slot is reused by the next creation,
+with default property values. `collect_garbage()` compacts the arrays and
+keeps the relative order of the elements, so an element of index 0 which is
+never removed keeps index 0; `Plane_space` relies on this for its infinite
+vertex. A vertex without incident face is *isolated*: it is allowed by
+`is_valid()` and not counted in the Euler relation. Regular triangulations
+store their hidden vertices this way.
+
+\subsection ITR2_TDS_Operations Combinatorial Operations
+
+| Operation | Effect | Used by |
+| :-------- | :----- | :------ |
+| `insert_in_face()` | splits a face in three around a new vertex | point insertion |
+| `insert_in_edge()` | splits an edge, and its two faces, with a new vertex | point insertion on an edge, intersections of constraints |
+| `flip()` | replaces the edge of two faces by the other diagonal | every repair, constraint insertion |
+| `detach_degree_3()` | merges the three faces of a vertex of degree 3, which becomes isolated | regular triangulations (3-1 flip) |
+| `remove_degree_3()` | the same, and removes the vertex | vertex removal |
+| `detach_vertex_1()` | merges the two edges of a vertex in dimension 1 | regular triangulations in dimension 1 |
+| `insert_dim_up()` | adds a vertex outside the affine hull and raises the dimension | points of the plane in low dimension |
+| `create_tetrahedron()` | the smallest data structure of dimension 2 | tests |
+
+The insertions `insert_in_face()`, `insert_in_edge()` and `insert_dim_up()`
+accept an existing isolated vertex instead of creating one: a hidden vertex of
+a regular triangulation which becomes visible again keeps its index.
+
+\subsection ITR2_TDS_Visitors Data Following the Operations
+
+Some data is stored per face *position*: per vertex position (vertex `j` of a
+face), like the offsets of periodic triangulations, or per edge position (the
+edge opposite to vertex `j`), like the flags of constrained edges, both sides
+of an edge storing the same value. When an operation moves vertices and edges
+between positions, this data must move with them.
+
+Each operation therefore takes a visitor, a model of
+`TriangulationDataStructureVisitor_2`, called once after the change of the
+connectivity, at a moment when the old values of the old faces can still be
+read. The concept documents, for each hook, where every vertex and edge
+position goes. `No_tds_visitor` does nothing, and `Compose_tds_visitor`
+calls several visitors in turn: the triangulation composes the visitor of its
+space with the visitor of its variant. The hook `after_add_vertex()` is called
+as soon as a vertex is created, so that its point is stored before the other
+hooks need it.
+
+\section ITR2_Triangulation Triangulations
+
+\subsection ITR2_Triangulation_Class A Class That Holds State
+
+`Indexed_triangulation_2<GT, TDS, Variant, Space>` holds the data structure,
+the geometric traits, the space, the variant, and the property map
+`"v:point"` of the points. It has no algorithm: construction, copy, swap,
+`clear()`, and accessors (`tds()`, `geom_traits()`, `point_map()`, `space()`,
+`variant()`). Modifying the data structure through `tds()` does not maintain
+the geometric invariants, which is why the mutating combinatorial functions
+are not forwarded to the triangulation: `flip(f, i, tr.tds())` makes visible
+that the caller takes care of them.
+
+| Alias | Variant | Space |
+| :---- | :------ | :---- |
+| `Indexed_Delaunay_triangulation_2<GT>` | `Delaunay_triangulation_tag` | `Plane_space` |
+| `Indexed_regular_triangulation_2<GT>` | `Regular_triangulation_variant` | `Plane_space` |
+| `Indexed_constrained_triangulation_2<GT, Itag>` | `Constrained_triangulation_variant` | `Plane_space` |
+| `Indexed_constrained_Delaunay_triangulation_2<GT, Itag>` | `Constrained_Delaunay_triangulation_variant` | `Plane_space` |
+| `Indexed_constrained_Delaunay_triangulation_plus_2<GT, Itag>` | `Constraint_hierarchy` | `Plane_space` |
+| `Indexed_periodic_triangulation_2<GT>` | `Basic_triangulation_tag` | `Flat_torus_space` |
+| `Indexed_periodic_Delaunay_triangulation_2<GT>` | `Delaunay_triangulation_tag` | `Flat_torus_space` |
+
+\subsection ITR2_Triangulation_Infinite Finite Vertices and the Infinite Vertex
+
+In `Plane_space`, the infinite vertex is the vertex of index 0: it is created
+first, in the empty data structure, it is never removed, and garbage
+collection keeps the order of the vertices. The finite vertices are therefore
+all the vertices but the first one: `finite_vertices()` returns the range of
+all vertices without its first element, `Finite_vertices_iterator` is the same
+type as `All_vertices_iterator`, and no iteration step tests for the infinite
+vertex. `is_infinite(v, tr)` is a comparison with a constant.
+
+Infinite faces have no such property, since flips move them anywhere in the
+face array: `Finite_faces_iterator` is a filter iterator, whose test compares
+the three vertex indices with 0. In dimension 2, `number_of_finite_faces()`
+is the number of faces minus the degree of the infinite vertex.
+
+\subsection ITR2_Triangulation_Frames Points in Faces
+
+`point(v, tr)` is the point stored at a vertex. Geometric code uses
+`point(f, i, tr)`, the point of the vertex `i` of `f` *in the frame of* `f`,
+and `point_across(f, i, tr)`, the point of the mirror vertex in the frame of
+`f`. In the plane they are the stored points; in periodic spaces they are
+translated by the offsets of the face. All the algorithms of the package are
+written with these functions, which is what makes them work in both spaces.
+
+\subsection ITR2_Triangulation_Location Point Location
+
+`locate(p, tr, hint)` returns a `Locate_result`: a `Locate_type` (vertex,
+edge, face, outside the convex hull, outside the affine hull), a face, an
+index, and the frame in which the point was found. In dimension 2 the location
+is a remembering stochastic walk, which terminates on any triangulation,
+Delaunay or not, and tracks the frame of the query point from face to face.
+For weighted points, the location uses the bare point.
+
+\subsection ITR2_Triangulation_Insertion Insertion
+
+`insert(p, tr)` runs the same steps for every space and variant:
+
+1. `locate()` the point;
+2. the variant may handle the insertion itself (`insert_special()`): a
+   regular triangulation hides a point which is above the lower hull, or
+   replaces a vertex with the same bare point and a smaller weight;
+3. otherwise the combinatorial operation is chosen from the location:
+   `insert_in_face()`, `insert_in_edge()`, or, outside, an operation chosen by
+   the space (`insert_in_face()` on an infinite face, `insert_dim_up()`). The
+   operation receives the composed visitor, which stores the point, then
+   updates the data of the space and of the variant;
+4. after an edge split, the variant is told which edge was split
+   (`after_edge_split()`), which the constraint hierarchy needs;
+5. `restore_after_insertion()` repairs the triangulation around the new
+   vertex with Lawson's algorithm. For each edge opposite to the new vertex,
+   the space says whether a flip is required (the convexity of the convex hull)
+   or allowed; then the variant returns a `Repair_action`: keep the edge, flip
+   it, hide one of its vertices, or postpone it until other flips have been
+   done.
+
+\subsection ITR2_Triangulation_Removal Removal
+
+`remove(v, tr)` removes a vertex. The indices of the other vertices do not
+change, so the values of their property maps stay valid; faces are removed,
+and their slots reused. The steps are the same for every variant:
+
+1. a hidden vertex is simply taken out of the list of its face;
+2. the variant is told first (`before_removal()`): a constrained
+   triangulation unmarks the two collinear constrained edges of a vertex in
+   the middle of a constraint, and a constraint hierarchy unlinks the vertex
+   from the constraints going through it;
+3. the hidden vertices of the faces of `v` are taken out (regular
+   triangulations);
+4. in dimension 2, the hole is filled by clipping the ears of the link of
+   `v`. Clipping the ear `(p, w, q)` is the flip of the edge `(v, w)`; when `v`
+   has degree 3, its three faces are merged with `detach_degree_3()`. So the
+   operations of the data structure, and their visitors, do the work. An ear
+   must be a valid face once `v` is gone: a finite ear is counterclockwise and
+   contains no other vertex of the link; an infinite ear has the other
+   vertices of the link on its finite side, which keeps the convex hull
+   convex. Among the valid ears, the variant chooses those whose circle
+   contains no other vertex of the link (Delaunay ears, after Devillers), or
+   whose power circle has this property (regular ears). In dimension 1, the
+   two edges of `v` are merged;
+5. when the remaining points are collinear, or when fewer than two remain,
+   the dimension decreases: the data structure is rebuilt in dimension 1, 0 or
+   -1 from the remaining vertices, with the same indices, and the variant
+   restores its data (hidden vertices, constrained edges);
+6. the variant finishes the hole (`after_hole_filled()`): a constrained
+   Delaunay triangulation performs Lawson flips from the edges of the hole;
+7. the hidden vertices taken out are inserted again with their own index:
+   some are hidden again, others become visible;
+8. the variant finishes (`after_removal()`): a constrained triangulation
+   inserts the constraint over the hole of a vertex which was in the middle of
+   a constraint.
+
+Removal is implemented for `Plane_space`.
+
+\subsection ITR2_Triangulation_Delaunay Example: a Delaunay Triangulation
+
+The example inserts points, attaches a label to each vertex with a property
+map, iterates over the finite vertices and their neighbors, locates a point,
+attaches an area to each finite face, and removes a vertex: the labels of
+the other vertices are unchanged.
+
+\cgalExample{Indexed_triangulation_2/itr_delaunay_2.cpp}
+
+\section ITR2_Regular Regular Triangulations
+
+A regular triangulation of weighted points is the projection of the lower hull
+of the points lifted to \f$ z = x^2 + y^2 - w \f$. A point whose lifted point is
+above the lower hull does not appear in the triangulation: it is *hidden*.
+
+`Regular_triangulation_variant` stores weighted points
+(`GT::Weighted_point_2`). A hidden point keeps a vertex: an isolated vertex,
+stored in an intrusive list of the face which contains its point, with the
+properties `"v:hidden_face"`, `"v:hidden_next"` and `"f:hidden_head"`. Its index
+is stable, so the data attached to it (its label, say) is still there, and it
+becomes visible again if it is uncovered. `finite_vertices()` skips the hidden
+vertices, `hidden_vertices()` iterates over them, and `hiding_face()` gives the
+face of a hidden vertex. The visitor of the variant redistributes the hidden
+vertices among the faces created by every operation.
+
+The repair performs the flips of Edelsbrunner and Shah: a 2-2 flip of an edge
+which is not regular when its quadrilateral is convex; a 3-1 flip which hides
+a reflex vertex of degree 3; a 4-2 flip which hides a vertex of degree 4 lying
+on the segment between the new vertex and the opposite vertex (performed as a
+flip, which brings it to degree 3, then a 3-1 flip); and edges which are not
+regular but cannot be flipped yet are postponed, until other flips make them
+flippable. In dimension 1, the vertices which are not on the lower hull are
+hidden as well.
+
+`is_regular()` checks that every edge between finite faces is locally regular,
+that every vertex of a 1-dimensional triangulation is on the lower hull, and
+that no hidden vertex is below the lower hull. Together with `is_valid()`,
+this implies that the triangulation is the regular triangulation of all its
+points.
+
+Removing a visible vertex fills its hole with regular ears, then inserts again
+the hidden vertices of its faces, with their index: those which are no longer
+above the lower hull become visible. Removing a hidden vertex only takes it
+out of the list of its face. In the example, removing the heavy point reveals
+the four grid points it was hiding, with their ids.
+
+\cgalExample{Indexed_triangulation_2/itr_regular_2.cpp}
+
+\section ITR2_Constrained Constrained Triangulations
+
+In a constrained triangulation some edges are *constrained*: they are never
+flipped, and inserting a point in a constrained edge splits it into two
+constrained edges. In a constrained Delaunay triangulation, every edge which
+is not constrained has the empty circle property with respect to the points
+visible from its faces.
+
+`Constrained_triangulation_variant` and
+`Constrained_Delaunay_triangulation_variant` store the constraint flags in the
+face property `"f:constrained"`, of type `std::array<bool, 3>`, maintained by
+their visitor through every operation; `is_constrained(f, i, tr)` reads them.
+
+`insert_constraint(va, vb, tr)` inserts the segment between two vertices, in
+three steps:
+
+1. a walk along the segment, from `va`, collects the edges it crosses, up to
+   `vb` or to a vertex lying on the segment, at which the segment is split;
+2. Sloan's algorithm flips the crossed edges until the edge exists, and the
+   edge is marked as constrained;
+3. for a constrained Delaunay triangulation, Lawson's algorithm restores the
+   empty circle property from the new edges, without flipping constrained
+   edges.
+
+The function returns the vertices along the constraint. Crossings with
+constrained edges depend on the intersection tag of the variant:
+
+| Tag | Allowed intersections | Otherwise |
+| :-- | :-------------------- | :-------- |
+| `No_constraint_intersection_tag` | a single common endpoint | throws `Constraint_intersection_exception` |
+| `No_constraint_intersection_requiring_constructions_tag` (default) | any intersection which needs no new point: common vertices, overlaps | throws `Constraint_intersection_exception` |
+| `Exact_predicates_tag` | crossings: the intersection point is constructed and inserted in the crossed edge | |
+| `Exact_intersections_tag` | crossings, with exact constructions | |
+
+When an exception is thrown, the part of the constraint before the
+intersection may already be inserted; the triangulation stays valid.
+Removal:
+- `remove(v, tr)` removes a vertex which is incident to no constrained edge,
+  or to exactly two collinear constrained edges, `v` lying between their
+  other endpoints: the constraint then goes straight over the hole. Other
+  vertices on constraints must first be freed with
+  `remove_incident_constraints()`.
+- `remove_constraint(va, vb, tr)` removes the constraint between two
+  vertices, and `remove_constrained_edge(f, i, tr)` the flag of one edge; in a
+  constrained Delaunay triangulation, Lawson flips restore the constrained
+  Delaunay property around them. The vertices stay.
+- `incident_constrained_edges()` and `are_there_incident_constraints()` tell
+  which constrained edges a vertex has.
+
+`constrained_edges()` lists the constrained edges once each.
+
+\cgalExample{Indexed_triangulation_2/itr_constrained_delaunay_2.cpp}
+
+\section ITR2_Plus The Constraint Hierarchy
+
+`Constraint_hierarchy<Base>`, the counterpart of
+`Constrained_triangulation_plus_2`, keeps track of the input constraints:
+polylines, identified by a `Constraint_id`, which may overlap and intersect.
+Two consecutive vertices of a constraint form a *subconstraint*, which is a
+constrained edge, and the constraints going through a subconstraint are its
+*enclosing constraints*.
+
+The hierarchy is a variant which derives from a constrained variant, and an
+observer: it only reacts to the edge splits that the free functions report.
+Whatever splits a constrained edge, a point inserted with `insert()`, an
+intersection point, or a future meshing function, inserts the new vertex in
+every constraint going through the edge. Its state is made of indices: the
+polylines are index-linked lists of nodes, and the enclosing constraints are
+stored per subconstraint, keyed by its two vertices; the state is copied with
+the triangulation.
+
+| Function | |
+| :------- | :- |
+| `insert_constraint(p, q, tr)`, `insert_constraint(va, vb, tr)` | inserts a segment constraint, returns its id |
+| `insert_polyline_constraint(first, last, tr, closed)` | inserts a polyline constraint, returns its id (`insert_constraint()` in `Constrained_triangulation_plus_2`) |
+| `remove_constraint(id, tr)` | removes a constraint; the edges that no other constraint goes through are no longer constrained |
+| `constraints(tr)`, `number_of_constraints(tr)` | the constraints |
+| `vertices_in_constraint(id, tr)` | the vertices of a constraint, in order, intersections included |
+| `subconstraints(tr)` | the subconstraints |
+| `enclosing_constraints(va, vb, tr)`, `number_of_enclosing_constraints(va, vb, tr)` | the constraints going through a subconstraint |
+
+Removing a vertex which is in constraints, but is not one of their endpoints,
+removes it from them: in the example, a point inserted on the shared part of
+two polylines splits it in both, and removing it joins them again. The
+endpoints of constraints are not removable while their constraints exist.
+
+\cgalExample{Indexed_triangulation_2/itr_constrained_plus_2.cpp}
+
+\section ITR2_Periodic Periodic Triangulations
+
+`Flat_torus_space` is the flat torus
+\f$ [x_{min}, x_{min} + c) \times [y_{min}, y_{min} + c) \f$. The points are
+stored in the domain, and each face position stores an integer offset, in the
+face property `"f:offsets"`: the point of the vertex `i` of `f`, in the frame of
+`f`, is the point of the vertex translated by its offset times the period.
+Different faces may use different frames; the frame change between two
+adjacent faces is read on a shared vertex. The visitor of the space computes
+the offsets of the positions changed by every operation, so the operations
+are those of the data structure.
+
+Instead of the 9-sheeted covering of `Periodic_2_triangulation_2`, the
+triangulation starts with a \f$ k \times k \f$ grid of dummy points
+(\f$ k = 4 \f$ by default), whose triangulation is a simplicial complex in the
+1-sheeted covering. Its largest empty disk has diameter
+\f$ \sqrt{2} c / k < c / 2 \f$, and insertions only shrink empty disks, so the
+Delaunay triangulation stays a simplicial complex (the criterion of Caroli and
+Teillaud). The dummy points will be removable once vertex removal exists.
+
+`point(f, i, tr)` constructs translated points. With double coordinates,
+points whose coordinates are multiples of a power of 2 dividing the period are
+translated exactly, as in the example. For general inputs and inexact
+constructions, the predicates should take (point, offset) pairs, as the traits
+of `Periodic_2_triangulation_2` do; only three functions of the space would
+change.
+
+\cgalExample{Indexed_triangulation_2/itr_periodic_2.cpp}
+
+\section ITR2_Extending Writing a Space or a Variant
+
+A new space is a model of `TriangulationSpace_2`, and a new variant a model of
+`TriangulationVariant_2`, derived from `Triangulation_variant_base`. Both
+follow the same pattern:
+
+- store the per-element data in properties of the data structure, created in
+  `initialize()` and re-bound in `attach()`, which the triangulation calls
+  after a copy;
+- if the data is stored per face position, provide a data structure visitor
+  through `make_visitor()`, which implements the hooks whose positions move
+  the data (see `TriangulationDataStructureVisitor_2`);
+- write the geometry with `point(f, i, tr)` and `point_across(f, i, tr)`, so
+  that it works in every space;
+- implement `check_validity()`, which `is_valid()` calls.
+
+The tests of the package check every variant against brute force: global
+empty circle (with visibility for constrained triangulations, and with the
+periodic copies of the points for the torus), regularity of all weighted
+points, hidden or not, and, for the hierarchy, the vertices of every
+constraint against its input polyline.
+
+\section ITR2_Design Design Notes
+
+\subsection ITR2_Design_Correspondence Correspondence with the Existing Packages
+
+| Existing | This package |
+| :------- | :----------- |
+| `Triangulation_data_structure_2` with vertex and face bases | `Indexed_triangulation_data_structure_2` with property maps |
+| `Vertex_handle`, `Face_handle` | `Vertex_index`, `Face_index` |
+| member functions of `Triangulation_2` | free functions |
+| `Triangulation_2`, `Delaunay_triangulation_2` (inheritance) | `Indexed_triangulation_2` with a variant |
+| `Regular_triangulation_2`, its face and vertex bases | `Regular_triangulation_variant` and properties |
+| `Constrained_Delaunay_triangulation_2<Gt, Tds, Itag>` | `Constrained_Delaunay_triangulation_variant<Itag>` |
+| `Constrained_triangulation_plus_2<Tr>` (inheritance) | `Constraint_hierarchy<Base>` (an observer variant) |
+| `Periodic_2_Delaunay_triangulation_2`, 9-sheeted covering | `Flat_torus_space`, offsets as a property, dummy points |
+| infinite vertex stored as a handle | the vertex of index 0 |
+| `remove()` members of each class, `remove_degree_3()`, ... | one `remove()`: ear flips, variant hooks |
+| `Finite_vertices_iterator`, a filter iterator | the iterator over all vertices, from the second one |
+
+\subsection ITR2_Design_Limitations Current Limitations
+
+- Vertex removal is implemented for the plane only: the dummy points of the
+  torus are not removable yet, and there is no moving of vertices.
+- With a hierarchy, the endpoints of constraints cannot be removed (the
+  counterpart of the simplification of `Constrained_triangulation_plus_2`
+  is missing).
+- There is no space for the sphere yet. It would be a space without infinite
+  vertex, with a property `"f:ghost"` maintained by its visitor.
+- The hierarchy combined with a regular triangulation, and constraints on the
+  torus, are not supported.
+- Under `No_constraint_intersection_tag`, a constraint ending in the interior
+  of another constraint is not detected without the hierarchy.
+- The properties are stored in `CGAL::Properties::Property_container`, the
+  container of `Surface_mesh`. It has no order-preserving compaction, so
+  `collect_garbage()` compacts with element swaps, which copies values.
+  A move-aware `compact()` in the container would be cheaper.
+- The intersection tags are the ones of `Constrained_triangulation_2`, so
+  `Indexed_constrained_triangulation_2.h` includes
+  `<CGAL/Constrained_triangulation_2.h>`. Moving the four tag structs into a
+  small header of their own would remove that heavy include.
+
+\subsection ITR2_Design_Roadmap Roadmap
+
+The design is meant to host regular triangulations and meshing functions
+such as `make_conforming_Delaunay_2()`, `make_conforming_Gabriel_2()` and
+`refine_Delaunay_mesh_2()`, written as free functions with explicit state:
+
+- **Properties with transfer rules**: edge properties as first-class
+  properties, with rules for split, merged and new elements, so that most
+  data no longer needs a hand-written visitor;
+- **Insertion in two phases**: `find_conflicts()` and the commit of the
+  conflict zone, so that a mesher can test a point (does it encroach a
+  constraint?) before inserting it;
+- **Generation counters** per element slot, so that queues of faces and edges
+  can detect that a slot was reused;
+- **Vertex removal on the torus and moving of vertices**, with the same ear
+  flips and variant hooks;
+- **Triangulation-level events** (vertex inserted, hidden or removed,
+  constrained edge split, faces created and destroyed), observed by permanent
+  features such as the hierarchy and by per-call observers such as the queues
+  of a mesher.
+
+\section ITR2_Implementation Implementation History
+
+This package was designed and prototyped in 2026 as a reset of the
+two-dimensional triangulations of \cgal. The data structure follows the design
+of `Surface_mesh`; the combinatorial operations are those of
+`Triangulation_data_structure_2`; the flips of regular triangulations follow
+Edelsbrunner and Shah, and the insertion of constraints follows Sloan.
+
+*/
+} /* namespace CGAL */

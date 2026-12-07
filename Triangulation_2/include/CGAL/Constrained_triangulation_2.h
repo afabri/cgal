@@ -23,6 +23,7 @@
 #include <type_traits>
 
 #include <CGAL/assertions.h>
+#include <CGAL/tags.h>
 #include <CGAL/Triangulation_2.h>
 #include <CGAL/Constrained_triangulation_face_base_2.h>
 #include <CGAL/iterator.h>
@@ -38,10 +39,10 @@
 
 namespace CGAL {
 
-struct No_constraint_intersection_tag{};
-struct No_constraint_intersection_requiring_constructions_tag{};
-struct Exact_intersections_tag{}; // to be used with an exact number type
-struct Exact_predicates_tag{}; // to be used with filtered exact number
+struct No_constraint_intersection_tag;
+struct No_constraint_intersection_requiring_constructions_tag;
+struct Exact_intersections_tag; // to be used with an exact number type
+struct Exact_predicates_tag; // to be used with filtered exact number
 
 // This was deprecated and replaced by ` No_constraint_intersection_tag` and `No_constraint_intersection_requiring_constructions_tag`
 // due to an inconsistency between the code and the documentation.

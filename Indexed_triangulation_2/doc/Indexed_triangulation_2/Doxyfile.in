@@ -1,0 +1,13 @@
+@INCLUDE = ${CGAL_DOC_PACKAGE_DEFAULTS}
+
+PROJECT_NAME = "CGAL ${CGAL_DOC_VERSION} - Indexed 2D Triangulations"
+
+# The reference is written in the headers of the package.
+INPUT += ${CGAL_PACKAGE_INCLUDE_DIR}/CGAL/Indexed_triangulation_data_structure_2.h \
+         ${CGAL_PACKAGE_INCLUDE_DIR}/CGAL/Indexed_triangulation_2.h \
+         ${CGAL_PACKAGE_INCLUDE_DIR}/CGAL/Indexed_regular_triangulation_2.h \
+         ${CGAL_PACKAGE_INCLUDE_DIR}/CGAL/Indexed_constrained_triangulation_2.h \
+         ${CGAL_PACKAGE_INCLUDE_DIR}/CGAL/Indexed_constrained_triangulation_plus_2.h \
+         ${CGAL_PACKAGE_INCLUDE_DIR}/CGAL/Indexed_periodic_triangulation_2.h
+
+EXCLUDE_SYMBOLS += CGAL::ITDS_2_internal CGAL::ITR_internal CGAL::ICT_internal

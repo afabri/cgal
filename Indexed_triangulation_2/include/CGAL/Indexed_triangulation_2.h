@@ -1,0 +1,1406 @@
+// Copyright (c) 2026 GeometryFactory (France)
+//
+// $URL$
+// $Id$
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Commercial
+//
+//
+// Author(s)     : Andreas Fabri
+
+#ifndef CGAL_INDEXED_TRIANGULATION_2_H
+#define CGAL_INDEXED_TRIANGULATION_2_H
+
+#include <CGAL/license/Indexed_triangulation_2.h>
+
+#include <CGAL/Indexed_triangulation_data_structure_2.h>
+#include <CGAL/enum.h>
+#include <CGAL/use.h>
+#include <CGAL/Iterator_range.h>
+#include <boost/iterator/filter_iterator.hpp>
+
+#include <iostream>
+#include <algorithm>
+#include <iterator>
+#include <optional>
+#include <random>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace CGAL {
+
+/*!
+\ingroup PkgIndexedTriangulation2Location
+
+Classifies the location of a query point, see `locate()`.
+*/
+enum class Locate_type
+{
+  VERTEX,               ///< the point is the point of the vertex `vertex(face, index)`
+  EDGE,                 ///< the point is in the interior of the edge `(face, index)`; `index` is 2 in dimension 1
+  FACE,                 ///< the point is in the interior of `face`
+  OUTSIDE_CONVEX_HULL,  ///< `face` is the infinite face (infinite edge in dimension 1) to insert the point into
+  OUTSIDE_AFFINE_HULL   ///< the point is outside the affine hull of the points; `face` is null
+};
+
+/*!
+\ingroup PkgIndexedTriangulation2Location
+
+The result of `locate()`.
+
+\tparam Face_descriptor the face descriptor of the triangulation
+\tparam Offset the offset type of the space (an empty type for the plane)
+*/
+template <class Face_descriptor, class Offset>
+struct Locate_result
+{
+  Locate_type type;      ///< the kind of location
+  Face_descriptor face;  ///< the face (or edge in dimension 1) found
+  int index;             ///< the vertex or edge index in `face`, when meaningful, -1 otherwise
+  Offset offset;         ///< the frame of `face` in which the query point was found (periodic spaces)
+};
+
+/*!
+\ingroup PkgIndexedTriangulation2Variants
+
+What the repair after an insertion does with the edge `(f, i)` opposite to
+the new vertex, see `TriangulationVariant_2::repair_action()`.
+*/
+enum class Repair_action
+{
+  KEEP,      ///< the edge is kept
+  FLIP,      ///< the edge is flipped
+  HIDE_CCW,  ///< the vertex `vertex(f, ccw(i))`, of degree 3, is hidden (3-1 flip)
+  HIDE_CW,   ///< the vertex `vertex(f, cw(i))`, of degree 3, is hidden (3-1 flip)
+  POSTPONE   ///< the edge must change but cannot yet: it is examined again after other flips
+};
+
+/// \cond SKIP_IN_MANUAL
+namespace ITR_internal {
+
+// The point used by orientation tests: the point itself, or the bare point of
+// a weighted point.
+template <class Tr, class P>
+decltype(auto) bare(const Tr& tr, const P& p)
+{
+  if constexpr(std::is_same_v<P, typename Tr::Geom_traits::Point_2>)
+    return (p);
+  else
+    return tr.geom_traits().construct_point_2_object()(p);
+}
+
+template <class Tr, class P>
+Orientation orientation(const Tr& tr, const P& p, const P& q, const P& r)
+{ return tr.geom_traits().orientation_2_object()(bare(tr, p), bare(tr, q), bare(tr, r)); }
+
+template <class Tr, class P>
+Comparison_result compare_xy(const Tr& tr, const P& p, const P& q)
+{ return tr.geom_traits().compare_xy_2_object()(bare(tr, p), bare(tr, q)); }
+
+template <class Tr, class P>
+bool equal(const Tr& tr, const P& p, const P& q)
+{ return compare_xy(tr, p, q) == EQUAL; }
+
+template <class Tr>
+typename Tr::face_descriptor any_finite_face(const Tr& tr)
+{
+  for(auto f : faces(tr.tds()))
+    if(!is_infinite(f, tr)) return f;
+  return Tr::null_face();
+}
+
+template <class Tr>
+struct Is_finite_face
+{
+  const Tr* tr = nullptr;
+  bool operator()(typename Tr::face_descriptor f) const { return !is_infinite(f, *tr); }
+};
+
+template <class Tr>
+struct Is_visible_vertex
+{
+  const Tr* tr = nullptr;
+  bool operator()(typename Tr::vertex_descriptor v) const { return !tr->variant().is_hidden(v, *tr); }
+};
+
+// Stores the point of a new vertex as soon as it is created, so that the
+// other visitors can use it.
+template <class Tr>
+struct Point_setter : No_tds_visitor
+{
+  typename Tr::Point_map pm;
+  const typename Tr::Point* p = nullptr;
+  template <class V> void after_add_vertex(V v) { if(p != nullptr) put(pm, v, *p); }
+};
+
+// The TDS visitor of an operation: the point setter, the space's, then the variant's.
+template <class Tr>
+auto make_visitor(Tr& tr, typename Tr::Offset off = typename Tr::Offset(),
+                  const typename Tr::Point* p = nullptr)
+{
+  return compose_tds_visitors(Point_setter<Tr>{ {}, tr.point_map(), p },
+                              tr.space().make_visitor(tr, off), tr.variant().make_visitor(tr));
+}
+
+// The edge (u, w) as (face, index), dimension 2.
+template <class Tr>
+std::optional<std::pair<typename Tr::face_descriptor, int>>
+find_edge(typename Tr::vertex_descriptor u, typename Tr::vertex_descriptor w, const Tr& tr)
+{
+  const auto& tds = tr.tds();
+  for(auto f : faces_around_vertex(u, tds))
+    if(has_vertex(f, w, tds))
+      return std::make_pair(f, 3 - index(f, u, tds) - index(f, w, tds));
+  return std::nullopt;
+}
+
+template <class Tr>
+using Vertex_pair = std::pair<typename Tr::vertex_descriptor, typename Tr::vertex_descriptor>;
+
+// Lawson flips from the given edges until they and the edges around them have
+// the empty circle property; constrained and infinite edges are not flipped.
+template <class Tr>
+void lawson_flips(std::vector<Vertex_pair<Tr>> stack, Tr& tr)
+{
+  auto& tds = tr.tds();
+  auto vis = make_visitor(tr);
+  while(!stack.empty()) {
+    const auto [u, w] = stack.back();
+    stack.pop_back();
+    const auto e = find_edge(u, w, tr);
+    if(!e) continue;                       // flipped away in the meantime
+    const auto [f, k] = *e;
+    const auto n = neighbor(f, k, tds);
+    if(is_infinite(f, tr) || is_infinite(n, tr) || is_constrained(f, k, tr)) continue;
+    if(tr.geom_traits().side_of_oriented_circle_2_object()(
+         point(f, 0, tr), point(f, 1, tr), point(f, 2, tr), point_across(f, k, tr)) != ON_POSITIVE_SIDE)
+      continue;
+    const auto c1 = vertex(f, k, tds), c2 = mirror_vertex(f, k, tds);
+    flip(f, k, tds, vis);
+    stack.insert(stack.end(), { { u, c1 }, { c1, w }, { w, c2 }, { c2, u } });
+  }
+}
+
+// Remembering stochastic walk in dimension 2, from `f`, with the query point
+// in the frame `off` of `f`. Terminates on any triangulation, not only
+// Delaunay ones. Stops when entering an infinite face.
+template <class Tr>
+Locate_result<typename Tr::face_descriptor, typename Tr::Offset>
+walk(const typename Tr::Point& p, const Tr& tr,
+     typename Tr::face_descriptor f, typename Tr::Offset off)
+{
+  using F = typename Tr::face_descriptor;
+  const auto& tds = tr.tds();
+  const auto& space = tr.space();
+
+  std::minstd_rand rng(std::uint32_t(f) + 1);
+  F prev;
+  for(;;) {
+    if(is_infinite(f, tr))
+      return { Locate_type::OUTSIDE_CONVEX_HULL, f, -1, off };
+
+    decltype(auto) q = space.translate(p, off, tr);
+    const int first = int(rng() % 3);
+    bool moved = false;
+    for(int k = 0; k < 3 && !moved; ++k) {
+      const int i = (first + k) % 3;
+      const F n = neighbor(f, i, tds);
+      if(n == prev) continue;
+      if(orientation(tr, point(f, ccw(i), tr), point(f, cw(i), tr), q) == RIGHT_TURN) {
+        off = space.offset_to_neighbor(off, f, i, tr);
+        prev = f;
+        f = n;
+        moved = true;
+      }
+    }
+    if(!moved) break;
+  }
+
+  decltype(auto) q = space.translate(p, off, tr);
+  int zeros = 0, zero_i = -1, nonzero_i = -1;
+  for(int i = 0; i < 3; ++i) {
+    if(orientation(tr, point(f, ccw(i), tr), point(f, cw(i), tr), q) == COLLINEAR) { ++zeros; zero_i = i; }
+    else nonzero_i = i;
+  }
+  if(zeros == 0) return { Locate_type::FACE, f, -1, off };
+  if(zeros == 1) return { Locate_type::EDGE, f, zero_i, off };
+  return { Locate_type::VERTEX, f, nonzero_i, off };
+}
+
+} // namespace ITR_internal
+/// \endcond
+
+// ---------------------------------------------------------------------------
+// Variants
+// ---------------------------------------------------------------------------
+
+/*!
+\ingroup PkgIndexedTriangulation2Variants
+
+Default implementation of all the members of the concept
+`TriangulationVariant_2`. Variants derive from it and redefine what they
+need. Taken alone, it is a triangulation without any flip criterion.
+
+\cgalModels{TriangulationVariant_2}
+*/
+struct Triangulation_variant_base
+{
+  /// The type of the points stored at the vertices.
+  template <class GT> using Point = typename GT::Point_2;
+
+  /// `true` if some vertices can be hidden (regular triangulations).
+  static constexpr bool has_hidden_vertices = false;
+
+  /// \cond SKIP_IN_MANUAL
+  template <class Tr> void initialize(Tr&) {}
+  template <class Tr> void attach(Tr&) {}
+  template <class Tr> No_tds_visitor make_visitor(Tr&) const { return {}; }
+
+  template <class Tr>
+  std::optional<std::pair<typename Tr::vertex_descriptor, bool>>
+  insert_special(const typename Tr::Point&,
+                 const Locate_result<typename Tr::face_descriptor, typename Tr::Offset>&, Tr&,
+                 typename Tr::vertex_descriptor /*existing*/)
+  { return std::nullopt; }
+
+  // --- removal ---
+  template <class Tr>
+  std::optional<std::pair<typename Tr::vertex_descriptor, typename Tr::vertex_descriptor>>
+  before_removal(typename Tr::vertex_descriptor, Tr&) { return std::nullopt; }
+
+  template <class Tr>
+  std::vector<typename Tr::vertex_descriptor> extract_hidden_around(typename Tr::vertex_descriptor, Tr&)
+  { return {}; }
+
+  template <class Tr>
+  bool ear_conflict(const typename Tr::Point&, const typename Tr::Point&, const typename Tr::Point&,
+                    const typename Tr::Point&, const Tr&) const
+  { return false; }
+
+  template <class Tr>
+  void after_hole_filled(const std::vector<std::pair<typename Tr::vertex_descriptor,
+                                                     typename Tr::vertex_descriptor>>&, Tr&) {}
+
+  template <class Tr>
+  void after_removal(std::optional<std::pair<typename Tr::vertex_descriptor, typename Tr::vertex_descriptor>>,
+                     Tr&) {}
+
+  template <class Tr> int extract_for_rebuild(Tr&) { return 0; }
+  template <class Tr, class State> void restore_after_rebuild(Tr&, const State&) {}
+
+  template <class Tr> void remove_hidden(typename Tr::vertex_descriptor, Tr&) {}
+
+  template <class Tr>
+  void after_edge_split(typename Tr::vertex_descriptor, typename Tr::vertex_descriptor,
+                        typename Tr::vertex_descriptor, Tr&) {}
+
+  template <class Tr> void after_insertion(typename Tr::vertex_descriptor, Tr&) {}
+
+  template <class Tr>
+  Repair_action repair_action(typename Tr::face_descriptor, int, const Tr&) const
+  { return Repair_action::KEEP; }
+
+  template <class Tr, class Visitor>
+  typename Tr::face_descriptor hide_vertex(typename Tr::vertex_descriptor, Tr&, Visitor&)
+  { CGAL_assertion(false); return typename Tr::face_descriptor(); }
+
+  template <class Tr> bool is_hidden(typename Tr::vertex_descriptor, const Tr&) const { return false; }
+  template <class Tr> bool is_constrained(typename Tr::face_descriptor, int, const Tr&) const { return false; }
+  template <class Tr> bool check_validity(const Tr&, bool) const { return true; }
+  /// \endcond
+};
+
+/*!
+\ingroup PkgIndexedTriangulation2Variants
+
+The variant of a triangulation without flip criterion: inserting a point
+splits the face or the edge that contains it, and only the flips required by
+the space (convexity of the convex hull in the plane) are performed.
+
+\cgalModels{TriangulationVariant_2}
+*/
+struct Basic_triangulation_tag : Triangulation_variant_base {};
+
+/*!
+\ingroup PkgIndexedTriangulation2Variants
+
+The variant of Delaunay triangulations: after an insertion, the edges which
+do not have the empty circle property are flipped.
+
+Requires `GT` to be a model of `IndexedDelaunayTriangulationTraits_2`.
+
+\cgalModels{TriangulationVariant_2}
+*/
+struct Delaunay_triangulation_tag : Triangulation_variant_base
+{
+  /// \cond SKIP_IN_MANUAL
+  // removal: an ear is Delaunay if no other vertex of the hole is in its circle
+  template <class Tr>
+  bool ear_conflict(const typename Tr::Point& p, const typename Tr::Point& w, const typename Tr::Point& q,
+                    const typename Tr::Point& x, const Tr& tr) const
+  { return tr.geom_traits().side_of_oriented_circle_2_object()(p, w, q, x) == ON_POSITIVE_SIDE; }
+
+  template <class Tr>
+  void after_hole_filled(const std::vector<std::pair<typename Tr::vertex_descriptor,
+                                                     typename Tr::vertex_descriptor>>& edges, Tr& tr)
+  { ITR_internal::lawson_flips(edges, tr); }   // only needed in degenerate cases
+
+  template <class Tr>
+  Repair_action repair_action(typename Tr::face_descriptor f, int i, const Tr& tr) const
+  {
+    return tr.geom_traits().side_of_oriented_circle_2_object()(
+             point(f, 0, tr), point(f, 1, tr), point(f, 2, tr), point_across(f, i, tr)) == ON_POSITIVE_SIDE
+           ? Repair_action::FLIP : Repair_action::KEEP;
+  }
+  /// \endcond
+};
+
+// ---------------------------------------------------------------------------
+// The Euclidean plane
+// ---------------------------------------------------------------------------
+
+/*!
+\ingroup PkgIndexedTriangulation2Spaces
+
+The Euclidean plane. The triangulation of a point set is completed by an
+infinite vertex, adjacent to the vertices of the convex hull, so that the
+data structure is a combinatorial sphere.
+
+The infinite vertex is the vertex of index 0. It is created first, never
+removed, and `Indexed_triangulation_data_structure_2::collect_garbage()`
+keeps the relative order of the vertices, so it stays at index 0. As a
+consequence, the finite vertices are all vertices but the first one, and
+`is_infinite(v, tr)` is a comparison with a constant.
+
+The dimension of the triangulation is -1 for an empty triangulation (only the
+infinite vertex), 0 for one point, 1 for collinear points, 2 otherwise.
+
+\cgalModels{TriangulationSpace_2}
+*/
+class Plane_space
+{
+public:
+  /// The plane has a single frame: the offset type is empty.
+  struct Offset {
+    /// \cond SKIP_IN_MANUAL
+    friend bool operator==(Offset, Offset) { return true; }
+    /// \endcond
+  };
+
+  /// `true`: the plane has an infinite vertex.
+  static constexpr bool has_infinite_vertex = true;
+
+  /// \cond SKIP_IN_MANUAL
+  int euler_characteristic() const { return 2; }
+
+  template <class Tr>
+  void initialize(Tr& tr) const
+  {
+    const auto v = insert_first(tr.tds());   // the TDS is empty: index 0
+    CGAL_assertion(v == typename Tr::vertex_descriptor(0));
+    CGAL_USE(v);
+  }
+
+  template <class Tr> void attach(Tr&) const {}
+
+  template <class Tr>
+  bool is_infinite_vertex(typename Tr::vertex_descriptor v, const Tr&) const
+  { return v == typename Tr::vertex_descriptor(0); }
+
+  template <class Tr>
+  bool is_infinite_face(typename Tr::face_descriptor f, const Tr& tr) const
+  { return has_vertex(f, typename Tr::vertex_descriptor(0), tr.tds()); }
+
+  template <class Tr>
+  Iterator_range<typename Tr::vertex_iterator> finite_vertex_range(const Tr& tr) const
+  {
+    const auto all = vertices(tr.tds());
+    CGAL_assertion(*all.begin() == typename Tr::vertex_descriptor(0));
+    return make_range(std::next(all.begin()), all.end());
+  }
+
+  template <class Tr>
+  std::size_t count_finite_vertices(const Tr& tr) const
+  {
+    std::size_t isolated = 0;
+    if constexpr(Tr::Variant_tag::has_hidden_vertices)
+      for(auto v : vertices(tr.tds())) isolated += tr.variant().is_hidden(v, tr) ? 1 : 0;
+    return std::size_t(num_vertices(tr.tds())) - 1 - isolated;
+  }
+
+  template <class Tr>
+  std::size_t count_finite_faces(const Tr& tr) const
+  {
+    if(dimension(tr.tds()) == 2)
+      return std::size_t(num_faces(tr.tds())) - degree(typename Tr::vertex_descriptor(0), tr.tds());
+    return finite_faces(tr).size();
+  }
+
+  template <class Tr>
+  decltype(auto) point_in_face(typename Tr::face_descriptor f, int i, const Tr& tr) const
+  { return point(vertex(f, i, tr.tds()), tr); }
+
+  template <class Tr>
+  decltype(auto) point_across(typename Tr::face_descriptor f, int i, const Tr& tr) const
+  { return point(mirror_vertex(f, i, tr.tds()), tr); }
+
+  template <class Tr>
+  const typename Tr::Point& translate(const typename Tr::Point& p, Offset, const Tr&) const { return p; }
+
+  template <class Tr>
+  Offset offset_to_neighbor(Offset off, typename Tr::face_descriptor, int, const Tr&) const { return off; }
+
+  template <class Tr>
+  No_tds_visitor make_visitor(Tr&, Offset = Offset()) const { return {}; }
+
+  template <class Tr>
+  Locate_result<typename Tr::face_descriptor, Offset>
+  locate_point(const typename Tr::Point& p, const Tr& tr, typename Tr::face_descriptor hint) const
+  {
+    using F = typename Tr::face_descriptor;
+    const auto& tds = tr.tds();
+    switch(dimension(tds)) {
+    case -1:
+      return { Locate_type::OUTSIDE_AFFINE_HULL, F(), -1, {} };
+    case 0:
+      for(F f : faces(tds)) {
+        const auto u = vertex(f, 0, tds);
+        if(!is_infinite(u, tr) && ITR_internal::equal(tr, point(u, tr), p))
+          return { Locate_type::VERTEX, f, 0, {} };
+      }
+      return { Locate_type::OUTSIDE_AFFINE_HULL, F(), -1, {} };
+    case 1:
+      return locate_1(p, tr);
+    default: {
+      F f = (hint != F() && tds.has_valid_index(hint) && !tds.is_removed(hint))
+              ? hint : face(typename Tr::vertex_descriptor(0), tds);
+      if(is_infinite(f, tr)) f = neighbor(f, index(f, typename Tr::vertex_descriptor(0), tds), tds);
+      return ITR_internal::walk(p, tr, f, Offset());
+    }
+    }
+  }
+
+  template <class Tr, class Visitor>
+  typename Tr::vertex_descriptor
+  insert_outside(const typename Tr::Point& p,
+                 const Locate_result<typename Tr::face_descriptor, Offset>& lr, Tr& tr, Visitor& vis,
+                 typename Tr::vertex_descriptor existing = typename Tr::vertex_descriptor()) const
+  {
+    auto& tds = tr.tds();
+    const typename Tr::vertex_descriptor inf(0);
+    if(lr.type == Locate_type::OUTSIDE_AFFINE_HULL) {
+      bool conform = false;
+      if(dimension(tds) == 1) {
+        const auto f = ITR_internal::any_finite_face(tr);
+        conform = ITR_internal::orientation(tr, point(vertex(f, 0, tds), tr),
+                                            point(vertex(f, 1, tds), tr), p) == LEFT_TURN;
+      }
+      return insert_dim_up(tds, inf, conform, vis, existing);
+    }
+    CGAL_assertion(lr.type == Locate_type::OUTSIDE_CONVEX_HULL);
+    // thanks to the infinite vertex, the outside is an ordinary face (edge in 1D)
+    return (dimension(tds) == 1) ? insert_in_edge(lr.face, 2, tds, vis, existing)
+                                 : insert_in_face(lr.face, tds, vis, existing);
+  }
+
+  // A convex-hull edge seen by the new vertex v = vertex(f, i) is flipped,
+  // so that the hull stays convex. The faces after the flip would be
+  // (v, x, c) and (v, c, y); the finite one must be ccw.
+  template <class Tr>
+  bool must_flip(typename Tr::face_descriptor f, int i, const Tr& tr) const
+  {
+    const auto& tds = tr.tds();
+    const auto v = vertex(f, i, tds), x = vertex(f, ccw(i), tds), y = vertex(f, cw(i), tds);
+    if(!is_infinite(x, tr) && !is_infinite(y, tr)) return false;
+    const auto c = mirror_vertex(f, i, tds);
+    if(is_infinite(y, tr))
+      return ITR_internal::orientation(tr, point(v, tr), point(x, tr), point(c, tr)) == LEFT_TURN;
+    return ITR_internal::orientation(tr, point(v, tr), point(c, tr), point(y, tr)) == LEFT_TURN;
+  }
+
+  template <class Tr>
+  bool can_flip(typename Tr::face_descriptor f, int i, const Tr& tr) const
+  { return !is_infinite(f, tr) && !is_infinite(neighbor(f, i, tr.tds()), tr); }
+
+  template <class Tr>
+  bool check_validity(const Tr& tr, bool verbose) const
+  {
+    const auto& tds = tr.tds();
+    const typename Tr::vertex_descriptor inf(0);
+    auto fail = [&](const char* msg, auto e) {
+      if(verbose) std::cerr << "Plane_space: " << msg << " (" << e << ")\n";
+      return false;
+    };
+
+    if(!tds.has_valid_index(inf) || tds.is_removed(inf) || tds.face(inf) == Tr::null_face())
+      return fail("no infinite vertex at index 0", inf);
+
+    if(dimension(tds) == 1) {
+      const auto fe = ITR_internal::any_finite_face(tr);
+      const auto& a = point(vertex(fe, 0, tds), tr);
+      const auto& b = point(vertex(fe, 1, tds), tr);
+      for(auto v : finite_vertices(tr))
+        if(ITR_internal::orientation(tr, a, b, point(v, tr)) != COLLINEAR) return fail("1D points not collinear", v);
+      for(auto f : finite_faces(tr))
+        if(ITR_internal::equal(tr, point(vertex(f, 0, tds), tr), point(vertex(f, 1, tds), tr)))
+          return fail("degenerate edge", f);
+    }
+
+    if(dimension(tds) == 2) {
+      for(auto f : faces(tds)) {
+        if(!is_infinite(f, tr)) continue;
+        // hull edge a->b, finite side on the right: the neighboring hull
+        // vertices must not be strictly on the left
+        const int li = index(f, inf, tds);
+        const auto& a = point(vertex(f, ccw(li), tds), tr);
+        const auto& b = point(vertex(f, cw(li), tds), tr);
+        for(int j : { ccw(li), cw(li) })
+          if(ITR_internal::orientation(tr, a, b, point(mirror_vertex(f, j, tds), tr)) == LEFT_TURN)
+            return fail("convex hull not convex", f);
+      }
+    }
+    return true;
+  }
+  /// \endcond
+
+private:
+  template <class Tr>
+  Locate_result<typename Tr::face_descriptor, Offset>
+  locate_1(const typename Tr::Point& p, const Tr& tr) const
+  {
+    using F = typename Tr::face_descriptor;
+    using ITR_internal::compare_xy;
+    const auto& tds = tr.tds();
+    const typename Tr::vertex_descriptor inf(0);
+
+    const F fe = ITR_internal::any_finite_face(tr);
+    if(ITR_internal::orientation(tr, point(vertex(fe, 0, tds), tr), point(vertex(fe, 1, tds), tr), p) != COLLINEAR)
+      return { Locate_type::OUTSIDE_AFFINE_HULL, F(), -1, {} };
+
+    for(F f : faces(tds))
+      for(int i = 0; i < 2; ++i) {
+        const auto u = vertex(f, i, tds);
+        if(u != inf && ITR_internal::equal(tr, point(u, tr), p))
+          return { Locate_type::VERTEX, f, i, {} };
+      }
+
+    for(F f : faces(tds)) {
+      if(is_infinite(f, tr)) continue;
+      if(compare_xy(tr, point(vertex(f, 0, tds), tr), p) == compare_xy(tr, p, point(vertex(f, 1, tds), tr)))
+        return { Locate_type::EDGE, f, 2, {} };        // strictly between
+    }
+
+    // beyond an end of the line: the infinite edge (inf, u) such that p is past u
+    for(F f : faces(tds)) {
+      if(!is_infinite(f, tr)) continue;
+      const int k = index(f, inf, tds);
+      const auto u = vertex(f, 1 - k, tds);
+      const auto w = mirror_vertex(f, k, tds);
+      if(compare_xy(tr, point(w, tr), point(u, tr)) == compare_xy(tr, point(u, tr), p))
+        return { Locate_type::OUTSIDE_CONVEX_HULL, f, 2, {} };
+    }
+    CGAL_assertion(false);
+    return { Locate_type::OUTSIDE_AFFINE_HULL, F(), -1, {} };
+  }
+};
+
+// ---------------------------------------------------------------------------
+// The triangulation
+// ---------------------------------------------------------------------------
+
+/*!
+\ingroup PkgIndexedTriangulation2Classes
+
+A two-dimensional triangulation, stored in an index-based triangulation data
+structure. The class only holds state: the data structure, the geometric
+traits, the space, the variant, and the vertex property map `"v:point"`.
+Every algorithm is a free function (see \ref PkgIndexedTriangulation2Functions).
+
+The two policies are orthogonal:
+- the **space** (`Plane_space`, `Flat_torus_space`) is everything that
+  depends on the domain: infinite elements, frames, point location at the
+  boundary, topology;
+- the **variant** (`Basic_triangulation_tag`, `Delaunay_triangulation_tag`,
+  `Regular_triangulation_variant`, `Constrained_triangulation_variant`,
+  `Constrained_Delaunay_triangulation_variant`, `Constraint_hierarchy`) is
+  everything that depends on the kind of triangulation: the type of the
+  points, which edges are flipped after an insertion, hidden vertices,
+  constrained edges.
+
+The class is a model of the triangulation concept used by the generic
+combinatorial functions: it provides the nested types read by the primary
+template of `TDS_2_traits`.
+
+\tparam GT the geometric traits; the requirements depend on the variant and
+        the space, see `IndexedTriangulationTraits_2`.
+\tparam TDS the triangulation data structure, by default `Indexed_triangulation_data_structure_2`.
+\tparam Variant a model of `TriangulationVariant_2`.
+\tparam Space a model of `TriangulationSpace_2`.
+
+\sa `Indexed_Delaunay_triangulation_2`
+\sa `Indexed_regular_triangulation_2`
+\sa `Indexed_constrained_Delaunay_triangulation_2`
+\sa `Indexed_constrained_Delaunay_triangulation_plus_2`
+\sa `Indexed_periodic_Delaunay_triangulation_2`
+*/
+template <class GT,
+          class TDS = Indexed_triangulation_data_structure_2,
+          class Variant = Basic_triangulation_tag,
+          class Space = Plane_space>
+class Indexed_triangulation_2
+{
+  using Self = Indexed_triangulation_2;
+
+public:
+  /// \name Types
+  /// @{
+
+  /// The geometric traits.
+  using Geom_traits = GT;
+  /// The triangulation data structure.
+  using Triangulation_data_structure = TDS;
+  /// The variant.
+  using Variant_tag = Variant;
+  /// The space.
+  using Space_type = Space;
+  /// The type of the points stored at the vertices: `GT::Point_2`, or `GT::Weighted_point_2` for regular triangulations.
+  using Point = typename Variant::template Point<GT>;
+  /// The frame offsets of the space.
+  using Offset = typename Space::Offset;
+
+  /// Vertex descriptor, an index.
+  using vertex_descriptor = typename TDS_2_traits<TDS>::vertex_descriptor;
+  /// Face descriptor, an index.
+  using face_descriptor   = typename TDS_2_traits<TDS>::face_descriptor;
+  /// Iterator over all vertex descriptors, the infinite vertex included.
+  using vertex_iterator   = typename TDS_2_traits<TDS>::vertex_iterator;
+  /// Iterator over all face descriptors.
+  using face_iterator     = typename TDS_2_traits<TDS>::face_iterator;
+  /// Size type.
+  using size_type         = typename TDS_2_traits<TDS>::vertices_size_type;
+
+  /// The vertex property map of the points.
+  using Point_map = typename TDS::template Property_map<vertex_descriptor, Point>;
+
+  /// Iterator over all vertices.
+  using All_vertices_iterator = vertex_iterator;
+  /// Iterator over all faces.
+  using All_faces_iterator    = face_iterator;
+  /// Iterator over the finite vertices that are not hidden. In the plane,
+  /// the finite vertices are all vertices but the first one, so without
+  /// hidden vertices this is the same type as `All_vertices_iterator`, with
+  /// no test per step.
+  using Finite_vertices_iterator =
+    std::conditional_t<Variant::has_hidden_vertices,
+                       boost::filter_iterator<ITR_internal::Is_visible_vertex<Self>, vertex_iterator>,
+                       vertex_iterator>;
+  /// Iterator over the finite faces.
+  using Finite_faces_iterator = boost::filter_iterator<ITR_internal::Is_finite_face<Self>, face_iterator>;
+  /// @}
+
+  /// \name Creation
+  /// @{
+
+  /// Creates an empty triangulation.
+  explicit Indexed_triangulation_2(const GT& gt = GT(), const Space& space = Space(),
+                                   const Variant& variant = Variant())
+    : gt_(gt), space_(space), variant_(variant)
+  {
+    vpm_ = tds_.template add_property_map<vertex_descriptor, Point>("v:point").first;
+    space_.initialize(*this);
+    variant_.initialize(*this);
+  }
+
+  /// Copy constructor. User property maps are copied with the data
+  /// structure; property maps obtained from `other` refer to `other`.
+  Indexed_triangulation_2(const Self& other)
+    : tds_(other.tds_), gt_(other.gt_), space_(other.space_), variant_(other.variant_)
+  {
+    vpm_ = *tds_.template property_map<vertex_descriptor, Point>("v:point");
+    space_.attach(*this);
+    variant_.attach(*this);
+  }
+
+  /// Move constructor. Property maps obtained from `other` stay valid and
+  /// refer to `*this`; `other` is left as an empty triangulation.
+  Indexed_triangulation_2(Self&& other)
+    : Indexed_triangulation_2(other.gt_, other.space_)
+  { swap(other); }
+
+  /// Assignment.
+  Self& operator=(Self other) { swap(other); return *this; }
+
+  /// Swaps two triangulations. Property maps follow their data structure.
+  void swap(Self& other)
+  {
+    using std::swap;
+    tds_.swap(other.tds_);
+    swap(gt_, other.gt_);
+    swap(space_, other.space_);
+    swap(variant_, other.variant_);
+    swap(vpm_, other.vpm_);
+  }
+
+  /// \cond SKIP_IN_MANUAL
+  friend void swap(Self& a, Self& b) { a.swap(b); }
+  /// \endcond
+
+  /// Removes all points; user property maps are kept.
+  void clear()
+  {
+    tds_.clear();
+    space_.initialize(*this);
+    variant_.initialize(*this);
+  }
+  /// @}
+
+  /// \name Access
+  /// @{
+
+  /// The data structure. Modifying it directly does not maintain the
+  /// geometric invariants of the triangulation.
+  TDS& tds() { return tds_; }
+  /// The data structure.
+  const TDS& tds() const { return tds_; }
+  /// The geometric traits.
+  const GT& geom_traits() const { return gt_; }
+  /// The property map of the points.
+  Point_map point_map() const { return vpm_; }
+  /// The space.
+  const Space& space() const { return space_; }
+  /// The variant.
+  const Variant& variant() const { return variant_; }
+  /// The variant.
+  Variant& variant() { return variant_; }
+
+  /// The infinite vertex, the vertex of index 0. Only for spaces with an
+  /// infinite vertex. Never remove it through `tds()`.
+  template <class S = Space, std::enable_if_t<S::has_infinite_vertex, int> = 0>
+  static vertex_descriptor infinite_vertex() { return vertex_descriptor(0); }
+
+  /// The null vertex.
+  static vertex_descriptor null_vertex() { return TDS_2_traits<TDS>::null_vertex(); }
+  /// The null face.
+  static face_descriptor null_face() { return TDS_2_traits<TDS>::null_face(); }
+  /// @}
+
+private:
+  TDS tds_;
+  GT gt_;
+  Space space_;
+  Variant variant_;
+  Point_map vpm_;
+};
+
+/*!
+\ingroup PkgIndexedTriangulation2Classes
+The Delaunay triangulation of points in the plane.
+*/
+template <class GT, class TDS = Indexed_triangulation_data_structure_2>
+using Indexed_Delaunay_triangulation_2 =
+  Indexed_triangulation_2<GT, TDS, Delaunay_triangulation_tag, Plane_space>;
+
+// ---------------------------------------------------------------------------
+// Free functions
+// ---------------------------------------------------------------------------
+
+/// \cond SKIP_IN_MANUAL
+#define CGAL_ITR_TEMPLATE template <class GT, class TDS, class Variant, class Space>
+#define CGAL_ITR Indexed_triangulation_2<GT, TDS, Variant, Space>
+#define CGAL_ITR_V typename CGAL_ITR::vertex_descriptor
+#define CGAL_ITR_F typename CGAL_ITR::face_descriptor
+/// \endcond
+
+/// \addtogroup PkgIndexedTriangulation2Combinatorics
+/// Read-only combinatorial functions, forwarded to the data structure. The
+/// mutating ones are deliberately not forwarded: modifying the combinatorics
+/// must be written `flip(f, i, tr.tds())`, which makes visible that the
+/// geometric invariants are not maintained.
+/// @{
+
+/// All vertices, the infinite and hidden ones included.
+CGAL_ITR_TEMPLATE auto vertices(const CGAL_ITR& tr)     { return vertices(tr.tds()); }
+/// All faces, the infinite ones included.
+CGAL_ITR_TEMPLATE auto faces(const CGAL_ITR& tr)        { return faces(tr.tds()); }
+/// The number of vertices, the infinite and hidden ones included.
+CGAL_ITR_TEMPLATE auto num_vertices(const CGAL_ITR& tr) { return num_vertices(tr.tds()); }
+/// The number of faces, the infinite ones included.
+CGAL_ITR_TEMPLATE auto num_faces(const CGAL_ITR& tr)    { return num_faces(tr.tds()); }
+/// The dimension of the triangulation.
+CGAL_ITR_TEMPLATE int  dimension(const CGAL_ITR& tr)    { return dimension(tr.tds()); }
+/// A face incident to `v`.
+CGAL_ITR_TEMPLATE auto face(CGAL_ITR_V v, const CGAL_ITR& tr)             { return face(v, tr.tds()); }
+/// The vertex `i` of `f`.
+CGAL_ITR_TEMPLATE auto vertex(CGAL_ITR_F f, int i, const CGAL_ITR& tr)    { return vertex(f, i, tr.tds()); }
+/// The neighbor of `f` opposite to its vertex `i`.
+CGAL_ITR_TEMPLATE auto neighbor(CGAL_ITR_F f, int i, const CGAL_ITR& tr)  { return neighbor(f, i, tr.tds()); }
+/// The index of `v` in `f`.
+CGAL_ITR_TEMPLATE int  index(CGAL_ITR_F f, CGAL_ITR_V v, const CGAL_ITR& tr) { return index(f, v, tr.tds()); }
+/// The index of the neighbor `n` of `f`.
+CGAL_ITR_TEMPLATE int  index(CGAL_ITR_F f, CGAL_ITR_F n, const CGAL_ITR& tr) { return index(f, n, tr.tds()); }
+/// Whether `v` is a vertex of `f`.
+CGAL_ITR_TEMPLATE bool has_vertex(CGAL_ITR_F f, CGAL_ITR_V v, const CGAL_ITR& tr) { return has_vertex(f, v, tr.tds()); }
+/// The index of `f` in `neighbor(f, i, tr)`.
+CGAL_ITR_TEMPLATE int  mirror_index(CGAL_ITR_F f, int i, const CGAL_ITR& tr)  { return mirror_index(f, i, tr.tds()); }
+/// The vertex of `neighbor(f, i, tr)` opposite to `f`.
+CGAL_ITR_TEMPLATE auto mirror_vertex(CGAL_ITR_F f, int i, const CGAL_ITR& tr) { return mirror_vertex(f, i, tr.tds()); }
+/// The faces around `v`, counterclockwise. Dimension 2.
+CGAL_ITR_TEMPLATE auto faces_around_vertex(CGAL_ITR_V v, const CGAL_ITR& tr)    { return faces_around_vertex(v, tr.tds()); }
+/// The vertices adjacent to `v`, counterclockwise. Dimension 2.
+CGAL_ITR_TEMPLATE auto vertices_around_vertex(CGAL_ITR_V v, const CGAL_ITR& tr) { return vertices_around_vertex(v, tr.tds()); }
+/// The number of faces around `v`. Dimension 2.
+CGAL_ITR_TEMPLATE auto degree(CGAL_ITR_V v, const CGAL_ITR& tr)                 { return degree(v, tr.tds()); }
+/// @}
+
+/// \addtogroup PkgIndexedTriangulation2Access
+/// @{
+
+/// Whether `v` is the infinite vertex. Always `false` in spaces without infinite vertex.
+CGAL_ITR_TEMPLATE bool is_infinite(CGAL_ITR_V v, const CGAL_ITR& tr)
+{ return tr.space().is_infinite_vertex(v, tr); }
+
+/// Whether `f` is incident to the infinite vertex.
+CGAL_ITR_TEMPLATE bool is_infinite(CGAL_ITR_F f, const CGAL_ITR& tr)
+{ return tr.space().is_infinite_face(f, tr); }
+
+/// Whether the edge `(f, i)` is incident to the infinite vertex.
+CGAL_ITR_TEMPLATE bool is_infinite(CGAL_ITR_F f, int i, const CGAL_ITR& tr)
+{
+  if(dimension(tr) == 1) return is_infinite(f, tr);
+  return is_infinite(vertex(f, ccw(i), tr), tr) || is_infinite(vertex(f, cw(i), tr), tr);
+}
+
+/// Whether `v` is a hidden vertex (regular triangulations).
+CGAL_ITR_TEMPLATE bool is_hidden(CGAL_ITR_V v, const CGAL_ITR& tr)
+{ return tr.variant().is_hidden(v, tr); }
+
+/// Whether the edge `(f, i)` is constrained (constrained variants).
+CGAL_ITR_TEMPLATE bool is_constrained(CGAL_ITR_F f, int i, const CGAL_ITR& tr)
+{ return tr.variant().is_constrained(f, i, tr); }
+
+/// The point stored at `v` (in the original domain for periodic spaces).
+/// \pre `!is_infinite(v, tr)`
+CGAL_ITR_TEMPLATE decltype(auto) point(CGAL_ITR_V v, const CGAL_ITR& tr)
+{
+  CGAL_precondition(!is_infinite(v, tr));
+  return get(tr.point_map(), v);
+}
+
+/// The point of the vertex `i` of `f`, in the frame of `f`. Geometric code
+/// uses this function rather than `point(vertex(f, i, tr), tr)`: the two
+/// differ in periodic spaces.
+CGAL_ITR_TEMPLATE decltype(auto) point(CGAL_ITR_F f, int i, const CGAL_ITR& tr)
+{ return tr.space().point_in_face(f, i, tr); }
+
+/// The point of `mirror_vertex(f, i, tr)`, in the frame of `f`.
+CGAL_ITR_TEMPLATE decltype(auto) point_across(CGAL_ITR_F f, int i, const CGAL_ITR& tr)
+{ return tr.space().point_across(f, i, tr); }
+
+/// All vertices.
+CGAL_ITR_TEMPLATE Iterator_range<typename CGAL_ITR::All_vertices_iterator>
+all_vertices(const CGAL_ITR& tr)
+{ return vertices(tr.tds()); }
+
+/// The finite vertices that are not hidden.
+CGAL_ITR_TEMPLATE Iterator_range<typename CGAL_ITR::Finite_vertices_iterator>
+finite_vertices(const CGAL_ITR& tr)
+{
+  const auto r = tr.space().finite_vertex_range(tr);
+  if constexpr(Variant::has_hidden_vertices) {
+    const ITR_internal::Is_visible_vertex<CGAL_ITR> pred{ &tr };
+    return make_range(boost::make_filter_iterator(pred, r.begin(), r.end()),
+                      boost::make_filter_iterator(pred, r.end(), r.end()));
+  } else {
+    return r;
+  }
+}
+
+/// All faces.
+CGAL_ITR_TEMPLATE Iterator_range<typename CGAL_ITR::All_faces_iterator>
+all_faces(const CGAL_ITR& tr)
+{ return faces(tr.tds()); }
+
+/// The finite faces.
+CGAL_ITR_TEMPLATE Iterator_range<typename CGAL_ITR::Finite_faces_iterator>
+finite_faces(const CGAL_ITR& tr)
+{
+  const auto all = faces(tr.tds());
+  const ITR_internal::Is_finite_face<CGAL_ITR> pred{ &tr };
+  return make_range(boost::make_filter_iterator(pred, all.begin(), all.end()),
+                    boost::make_filter_iterator(pred, all.end(), all.end()));
+}
+
+/// The number of finite vertices that are not hidden.
+CGAL_ITR_TEMPLATE std::size_t number_of_finite_vertices(const CGAL_ITR& tr)
+{ return tr.space().count_finite_vertices(tr); }
+
+/// The number of finite faces.
+CGAL_ITR_TEMPLATE std::size_t number_of_finite_faces(const CGAL_ITR& tr)
+{ return tr.space().count_finite_faces(tr); }
+/// @}
+
+/// \addtogroup PkgIndexedTriangulation2Location
+/// @{
+
+/*!
+Locates `p`. In dimension 2 the location is a remembering stochastic walk
+from `hint`, which terminates on any triangulation, Delaunay or not.
+For weighted points, the location only uses the bare point.
+*/
+CGAL_ITR_TEMPLATE Locate_result<CGAL_ITR_F, typename Space::Offset>
+locate(const typename CGAL_ITR::Point& p, const CGAL_ITR& tr, CGAL_ITR_F hint = CGAL_ITR_F())
+{ return tr.space().locate_point(p, tr, hint); }
+/// @}
+
+/// \addtogroup PkgIndexedTriangulation2Insertion
+/// @{
+
+/*!
+Flips the edges opposite to `v`, or hides vertices, as the space and the
+variant require, until the triangulation is valid for the variant again
+(Lawson's algorithm). Called by `insert()`; exposed for algorithms that
+modify the data structure directly.
+*/
+CGAL_ITR_TEMPLATE void restore_after_insertion(CGAL_ITR_V v, CGAL_ITR& tr)
+{
+  using F = CGAL_ITR_F;
+  auto& tds = tr.tds();
+  auto vis = ITR_internal::make_visitor(tr);
+  std::vector<F> stack, postponed;
+  for(F f : faces_around_vertex(v, tds)) stack.push_back(f);
+  bool progress = false;
+
+  for(;;) {
+    if(stack.empty()) {
+      // the postponed edges may have become flippable
+      if(postponed.empty() || !progress) break;
+      stack.swap(postponed);
+      progress = false;
+    }
+    const F f = stack.back();
+    stack.pop_back();
+    if(tds.is_removed(f) || !has_vertex(f, v, tds)) continue;
+    const int i = index(f, v, tds);
+
+    if(tr.space().must_flip(f, i, tr)) {
+      const F n = neighbor(f, i, tds);
+      flip(f, i, tds, vis);
+      stack.push_back(f);
+      stack.push_back(n);
+      progress = true;
+      continue;
+    }
+    if(!tr.space().can_flip(f, i, tr)) continue;
+
+    const Repair_action act = tr.variant().repair_action(f, i, tr);
+    switch(act) {
+    case Repair_action::KEEP:
+      break;
+    case Repair_action::POSTPONE:
+      postponed.push_back(f);
+      break;
+    case Repair_action::FLIP: {
+      const F n = neighbor(f, i, tds);
+      flip(f, i, tds, vis);
+      stack.push_back(f);
+      stack.push_back(n);
+      progress = true;
+      break;
+    }
+    case Repair_action::HIDE_CCW:
+    case Repair_action::HIDE_CW:
+      // hiding may change several faces around v: examine them all again
+      tr.variant().hide_vertex(vertex(f, act == Repair_action::HIDE_CCW ? ccw(i) : cw(i), tds), tr, vis);
+      for(F g : faces_around_vertex(v, tds)) stack.push_back(g);
+      progress = true;
+      break;
+    }
+  }
+}
+
+/// \cond SKIP_IN_MANUAL
+namespace ITR_internal {
+
+// Insertion of p at lr; `existing`, if not null, is an isolated vertex whose
+// point is p, used instead of a new vertex (hidden vertices reinserted after
+// a removal keep their index).
+template <class GT, class TDS, class Variant, class Space>
+typename TDS_2_traits<TDS>::vertex_descriptor
+insert_at(const typename Indexed_triangulation_2<GT, TDS, Variant, Space>::Point& p,
+          const Locate_result<typename TDS_2_traits<TDS>::face_descriptor, typename Space::Offset>& lr,
+          Indexed_triangulation_2<GT, TDS, Variant, Space>& tr,
+          typename TDS_2_traits<TDS>::vertex_descriptor existing)
+{
+  using V = typename TDS_2_traits<TDS>::vertex_descriptor;
+  auto& tds = tr.tds();
+
+  if(auto r = tr.variant().insert_special(p, lr, tr, existing)) {
+    if(r->second) {
+      tr.variant().after_insertion(r->first, tr);
+      if(dimension(tds) == 2) restore_after_insertion(r->first, tr);
+    }
+    return r->first;
+  }
+
+  V v;
+  switch(lr.type) {
+  case Locate_type::VERTEX:
+    CGAL_precondition(existing == V());
+    return vertex(lr.face, lr.index, tds);
+  case Locate_type::FACE: {
+    auto vis = make_visitor(tr, lr.offset, &p);
+    v = insert_in_face(lr.face, tds, vis, existing);
+    break;
+  }
+  case Locate_type::EDGE: {
+    const int i = lr.index;
+    const auto a = (dimension(tds) == 1) ? vertex(lr.face, 0, tds) : vertex(lr.face, ccw(i), tds);
+    const auto b = (dimension(tds) == 1) ? vertex(lr.face, 1, tds) : vertex(lr.face, cw(i), tds);
+    auto vis = make_visitor(tr, lr.offset, &p);
+    v = insert_in_edge(lr.face, i, tds, vis, existing);
+    tr.variant().after_edge_split(a, b, v, tr);
+    break;
+  }
+  default: {
+    auto vis = make_visitor(tr, lr.offset, &p);
+    v = tr.space().insert_outside(p, lr, tr, vis, existing);
+    break;
+  }
+  }
+
+  put(tr.point_map(), v, p);
+  tr.variant().after_insertion(v, tr);
+  if(dimension(tds) == 2)
+    restore_after_insertion(v, tr);
+  return v;
+}
+
+} // namespace ITR_internal
+/// \endcond
+
+/*!
+Inserts `p` at the location `lr` computed by `locate()`, and returns its
+vertex: the existing vertex if `p` is already there, or a hidden vertex if
+the variant hides `p`.
+*/
+CGAL_ITR_TEMPLATE CGAL_ITR_V
+insert(const typename CGAL_ITR::Point& p,
+       const Locate_result<CGAL_ITR_F, typename Space::Offset>& lr, CGAL_ITR& tr)
+{ return ITR_internal::insert_at(p, lr, tr, CGAL_ITR_V()); }
+
+/*!
+Inserts `p` and returns its vertex: the existing vertex if `p` is already
+there, or a hidden vertex if the variant hides `p`.
+\param hint a face to start the point location from
+*/
+CGAL_ITR_TEMPLATE CGAL_ITR_V
+insert(const typename CGAL_ITR::Point& p, CGAL_ITR& tr, CGAL_ITR_F hint = CGAL_ITR_F())
+{ return insert(p, locate(p, tr, hint), tr); }
+
+/*!
+Inserts the points of the range `[first, last)`, each one located from the
+vertex of the previous one, and returns the number of new vertices (hidden
+ones included).
+*/
+template <class InputIterator, class GT, class TDS, class Variant, class Space>
+std::size_t insert(InputIterator first, InputIterator last, CGAL_ITR& tr)
+{
+  const std::size_t n = num_vertices(tr);
+  CGAL_ITR_F hint;
+  for(; first != last; ++first) {
+    const auto v = insert(*first, tr, hint);
+    const auto f = face(v, tr);
+    if(f != CGAL_ITR::null_face()) hint = f;
+  }
+  return std::size_t(num_vertices(tr)) - n;
+}
+/// @}
+
+/// \cond SKIP_IN_MANUAL
+namespace ITR_internal {
+
+// Whether removing the finite vertex v of a 2-dimensional triangulation of
+// the plane leaves collinear points (every finite face is incident to v, and
+// the finite vertices of its link are collinear).
+template <class Tr>
+bool removal_lowers_dimension(typename Tr::vertex_descriptor v, const Tr& tr)
+{
+  const auto& tds = tr.tds();
+  std::size_t around = 0;
+  bool hull = false;
+  std::vector<typename Tr::vertex_descriptor> link;
+  for(auto f : faces_around_vertex(v, tds)) {
+    if(is_infinite(f, tr)) hull = true; else ++around;
+  }
+  if(!hull || around != tr.space().count_finite_faces(tr)) return false;
+  for(auto w : vertices_around_vertex(v, tds)) if(!is_infinite(w, tr)) link.push_back(w);
+  for(std::size_t i = 2; i < link.size(); ++i)
+    if(orientation(tr, point(link[0], tr), point(link[1], tr), point(link[i], tr)) != COLLINEAR) return false;
+  return true;
+}
+
+// Rebuilds the data structure in dimension < 2 on the finite vertices which
+// are not isolated, v excepted; v is removed. Vertex indices are kept.
+template <class Tr>
+void rebuild_low_dimension(typename Tr::vertex_descriptor v, Tr& tr)
+{
+  using V = typename Tr::vertex_descriptor;
+  using F = typename Tr::face_descriptor;
+  auto& tds = tr.tds();
+  const V inf = Tr::infinite_vertex();
+  auto state = tr.variant().extract_for_rebuild(tr);
+
+  std::vector<V> rest;
+  for(V u : vertices(tds))
+    if(u != v && u != inf && face(u, tds) != F()) rest.push_back(u);
+  const std::vector<F> old(faces(tds).begin(), faces(tds).end());
+  for(F f : old) tds.remove_face(f);
+  for(V u : rest) tds.set_face(u, F());
+  tds.set_face(v, F());
+  tds.remove_vertex(v);
+
+  if(rest.empty()) {
+    const F f = tds.add_face(inf);
+    tds.set_face(inf, f);
+    tds.set_dimension(-1);
+  } else if(rest.size() == 1) {
+    const F f0 = tds.add_face(inf), f1 = tds.add_face(rest[0]);
+    set_adjacency(f0, 0, f1, 0, tds);
+    tds.set_face(inf, f0);
+    tds.set_face(rest[0], f1);
+    tds.set_dimension(0);
+  } else {
+    // the cycle inf, x0, ..., xn-1, inf, with consistent orientation:
+    // edge (p, q) has neighbor 0 (opposite p) the next edge, neighbor 1 the previous one
+    std::sort(rest.begin(), rest.end(), [&](V a, V b) {
+      return compare_xy(tr, point(a, tr), point(b, tr)) == SMALLER; });
+    std::vector<V> cycle{ inf };
+    cycle.insert(cycle.end(), rest.begin(), rest.end());
+    const std::size_t n = cycle.size();
+    std::vector<F> e(n);
+    for(std::size_t k = 0; k < n; ++k) e[k] = tds.add_face(cycle[k], cycle[(k + 1) % n]);
+    for(std::size_t k = 0; k < n; ++k) {
+      tds.set_neighbor(e[k], 0, e[(k + 1) % n]);
+      tds.set_neighbor(e[k], 1, e[(k + n - 1) % n]);
+      tds.set_face(cycle[k], e[k]);
+    }
+    tds.set_dimension(1);
+  }
+  tr.variant().restore_after_rebuild(tr, state);
+}
+
+// Whether flipping (v, w), where p, w, q are consecutive counterclockwise
+// around v, creates a valid face (p, w, q) once v is removed: a finite ear
+// must be strictly counterclockwise and contain no other link vertex; an
+// infinite one must have all the other link vertices strictly on its finite side.
+template <class Tr>
+bool is_valid_ear(const std::vector<typename Tr::vertex_descriptor>& link, std::size_t j, const Tr& tr)
+{
+  const std::size_t k = link.size();
+  const auto p = link[(j + k - 1) % k], w = link[j], q = link[(j + 1) % k];
+  auto others = [&](auto&& pred) {
+    for(std::size_t m = 0; m < k; ++m) {
+      const auto x = link[m];
+      if(x == p || x == w || x == q || is_infinite(x, tr)) continue;
+      if(!pred(point(x, tr))) return false;
+    }
+    return true;
+  };
+  // (a, b) becomes a convex hull edge: the other vertices are on its finite
+  // side, or on its line but not between a and b
+  auto right_of = [&](auto a, auto b) {
+    const auto& pa = point(a, tr);
+    const auto& pb = point(b, tr);
+    return others([&](const auto& x) {
+      const Orientation o = orientation(tr, pa, pb, x);
+      return o == RIGHT_TURN ||
+             (o == COLLINEAR && compare_xy(tr, pa, x) != compare_xy(tr, x, pb)); });
+  };
+  if(is_infinite(w, tr)) return right_of(q, p);
+  if(is_infinite(p, tr)) return right_of(w, q);
+  if(is_infinite(q, tr)) return right_of(p, w);
+  const auto& pp = point(p, tr); const auto& pw = point(w, tr); const auto& pq = point(q, tr);
+  if(orientation(tr, pp, pw, pq) != LEFT_TURN) return false;
+  return others([&](const auto& x) {
+    return orientation(tr, pp, pw, x) == RIGHT_TURN || orientation(tr, pw, pq, x) == RIGHT_TURN ||
+           orientation(tr, pq, pp, x) == RIGHT_TURN; });
+}
+
+// Removes v, of a 2-dimensional triangulation of the plane, by clipping the
+// ears of its link: each ear is a flip of an edge of v, until v has degree 3,
+// then the three faces are merged. The variant chooses among the valid ears
+// (e.g. Delaunay ears); without a valid choice, any valid ear is taken.
+// Appends the edges of the link and the new edges.
+template <class Tr>
+void remove_2(typename Tr::vertex_descriptor v, Tr& tr,
+              std::vector<Vertex_pair<Tr>>& new_edges)
+{
+  using V = typename Tr::vertex_descriptor;
+  auto& tds = tr.tds();
+  auto vis = make_visitor(tr);
+
+  // the edges of the link: their faces inside the hole change
+  {
+    const std::vector<V> link(vertices_around_vertex(v, tds).begin(), vertices_around_vertex(v, tds).end());
+    for(std::size_t j = 0; j < link.size(); ++j) new_edges.push_back({ link[j], link[(j + 1) % link.size()] });
+  }
+
+  while(degree(v, tds) > 3) {
+    const std::vector<V> link(vertices_around_vertex(v, tds).begin(), vertices_around_vertex(v, tds).end());
+    const std::size_t k = link.size();
+    std::size_t chosen = k;
+    for(int pass = 0; pass < 2 && chosen == k; ++pass)
+      for(std::size_t j = 0; j < k && chosen == k; ++j) {
+        if(!is_valid_ear(link, j, tr)) continue;
+        const auto p = link[(j + k - 1) % k], w = link[j], q = link[(j + 1) % k];
+        bool empty = true;
+        if(pass == 0 && !is_infinite(p, tr) && !is_infinite(w, tr) && !is_infinite(q, tr))
+          for(V x : link)
+            if(x != p && x != w && x != q && !is_infinite(x, tr) &&
+               tr.variant().ear_conflict(point(p, tr), point(w, tr), point(q, tr), point(x, tr), tr)) {
+              empty = false;
+              break;
+            }
+        if(empty) chosen = j;
+      }
+    CGAL_assertion(chosen < k);
+    const auto e = find_edge(v, link[chosen], tr);
+    flip(e->first, e->second, tds, vis);
+    new_edges.push_back({ link[(chosen + k - 1) % k], link[(chosen + 1) % k] });
+  }
+  detach_degree_3(v, tds, vis);
+  tds.remove_vertex(v);
+}
+
+} // namespace ITR_internal
+/// \endcond
+
+/// \addtogroup PkgIndexedTriangulation2Removal
+/// @{
+
+/*!
+Removes the vertex `v`, and returns nothing. The indices of the other vertices
+do not change, so their property values stay valid; faces may be removed and
+their slots reused.
+
+- A hidden vertex is simply removed.
+- In dimension 2 the hole is filled by clipping the ears of the link of `v`,
+  chosen by the variant (Delaunay ears, regular ears), then the variant
+  repairs the hole if needed (Lawson flips for constrained Delaunay
+  triangulations). The hidden vertices of the faces of `v` are inserted again,
+  with their own index: some of them may become visible.
+- When the remaining points are collinear, or when fewer than two remain,
+  the dimension decreases.
+- In a constrained triangulation, `v` may be incident to two constrained
+  edges which are collinear, `v` lying between their other endpoints: after
+  the removal the constraint goes straight over the hole. A constraint
+  hierarchy removes `v` from the constraints going through it.
+
+\pre `v` is a finite vertex. In a constrained triangulation, `v` is incident
+to no constrained edge, or to exactly two collinear constrained edges with
+`v` between their other endpoints; with a hierarchy, `v` is not an endpoint
+of a constraint. Only `Plane_space` is supported.
+*/
+CGAL_ITR_TEMPLATE void remove(CGAL_ITR_V v, CGAL_ITR& tr)
+{
+  static_assert(Space::has_infinite_vertex, "remove() is implemented for Plane_space");
+  using V = CGAL_ITR_V;
+  auto& tds = tr.tds();
+  auto& var = tr.variant();
+  CGAL_precondition(!is_infinite(v, tr) && tds.has_valid_index(v) && !tds.is_removed(v));
+
+  if(is_hidden(v, tr)) {
+    var.remove_hidden(v, tr);
+    tds.remove_vertex(v);
+    return;
+  }
+
+  const auto merge = var.before_removal(v, tr);
+  const std::vector<V> hidden = var.extract_hidden_around(v, tr);
+  std::vector<ITR_internal::Vertex_pair<CGAL_ITR>> new_edges;
+
+  const int dim = dimension(tds);
+  if(dim == 2 && !ITR_internal::removal_lowers_dimension(v, tr)) {
+    ITR_internal::remove_2(v, tr, new_edges);
+    var.after_hole_filled(new_edges, tr);
+  } else if(dim == 1 && num_faces(tds) > 3) {
+    auto vis = ITR_internal::make_visitor(tr);
+    detach_vertex_1(v, tds, vis);
+    tds.remove_vertex(v);
+  } else {
+    ITR_internal::rebuild_low_dimension(v, tr);
+  }
+
+  // the hidden vertices around v, with their index: hidden again or visible
+  CGAL_ITR_F hint;
+  for(V h : hidden) {
+    const typename CGAL_ITR::Point p = point(h, tr);
+    ITR_internal::insert_at(p, locate(p, tr, hint), tr, h);
+    if(face(h, tr) != CGAL_ITR::null_face()) hint = face(h, tr);
+  }
+  var.after_removal(merge, tr);
+}
+
+/// Removes the vertices of the range `[first, last)`.
+template <class VertexIterator, class GT, class TDS, class Variant, class Space>
+void remove(VertexIterator first, VertexIterator last, CGAL_ITR& tr)
+{
+  for(; first != last; ++first) remove(*first, tr);
+}
+/// @}
+
+/// \addtogroup PkgIndexedTriangulation2Validity
+/// @{
+
+/*!
+Checks the combinatorial validity (with the topology of the space), that the
+finite faces are counterclockwise in their frames, and the invariants of the
+space (convex hull in the plane, offsets on the torus) and of the variant
+(hidden and constrained elements).
+*/
+CGAL_ITR_TEMPLATE bool is_valid(const CGAL_ITR& tr, bool verbose = false)
+{
+  const auto& tds = tr.tds();
+  if(!is_valid(tds, verbose, tr.space().euler_characteristic())) return false;
+
+  if(dimension(tds) == 2)
+    for(auto f : finite_faces(tr))
+      if(ITR_internal::orientation(tr, point(f, 0, tr), point(f, 1, tr), point(f, 2, tr)) != LEFT_TURN) {
+        if(verbose) std::cerr << "is_valid(): finite face not ccw (" << f << ")\n";
+        return false;
+      }
+
+  return tr.space().check_validity(tr, verbose) && tr.variant().check_validity(tr, verbose);
+}
+
+/*!
+Checks the empty circle property locally on every edge between two finite
+faces which is not constrained. Local Delaunay implies global Delaunay;
+for constrained variants, this is the constrained Delaunay property.
+*/
+CGAL_ITR_TEMPLATE bool is_delaunay(const CGAL_ITR& tr, bool verbose = false)
+{
+  if(dimension(tr) < 2) return true;
+  for(auto f : finite_faces(tr))
+    for(int i = 0; i < 3; ++i) {
+      if(is_infinite(neighbor(f, i, tr), tr) || is_constrained(f, i, tr)) continue;
+      if(tr.geom_traits().side_of_oriented_circle_2_object()(
+           point(f, 0, tr), point(f, 1, tr), point(f, 2, tr), point_across(f, i, tr)) == ON_POSITIVE_SIDE) {
+        if(verbose) std::cerr << "is_delaunay(): edge (" << f << ", " << i << ") is not locally Delaunay\n";
+        return false;
+      }
+    }
+  return true;
+}
+/// @}
+
+/// \cond SKIP_IN_MANUAL
+#undef CGAL_ITR_TEMPLATE
+#undef CGAL_ITR
+#undef CGAL_ITR_V
+#undef CGAL_ITR_F
+/// \endcond
+
+} // namespace CGAL
+
+#endif // CGAL_INDEXED_TRIANGULATION_2_H

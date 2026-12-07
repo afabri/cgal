@@ -1,0 +1,7 @@
+/*!
+\example Indexed_triangulation_2/itr_delaunay_2.cpp
+\example Indexed_triangulation_2/itr_regular_2.cpp
+\example Indexed_triangulation_2/itr_constrained_delaunay_2.cpp
+\example Indexed_triangulation_2/itr_constrained_plus_2.cpp
+\example Indexed_triangulation_2/itr_periodic_2.cpp
+*/

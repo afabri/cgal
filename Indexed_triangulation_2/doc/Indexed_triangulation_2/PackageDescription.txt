@@ -1,0 +1,136 @@
+/// \defgroup PkgIndexedTriangulation2Ref Indexed 2D Triangulations Reference
+
+/// \defgroup PkgIndexedTriangulation2Concepts Concepts
+/// \ingroup PkgIndexedTriangulation2Ref
+
+/// \defgroup PkgIndexedTriangulation2TDS Triangulation Data Structure
+/// \ingroup PkgIndexedTriangulation2Ref
+
+/// \defgroup PkgIndexedTriangulation2TDSFunctions Data Structure Functions
+/// \ingroup PkgIndexedTriangulation2TDS
+/// Navigation in the data structure.
+
+/// \defgroup PkgIndexedTriangulation2TDSOperations Combinatorial Operations
+/// \ingroup PkgIndexedTriangulation2TDS
+
+/// \defgroup PkgIndexedTriangulation2Classes Triangulation Classes
+/// \ingroup PkgIndexedTriangulation2Ref
+
+/// \defgroup PkgIndexedTriangulation2Spaces Spaces
+/// \ingroup PkgIndexedTriangulation2Ref
+/// The domains of triangulations, models of `TriangulationSpace_2`.
+
+/// \defgroup PkgIndexedTriangulation2Variants Variants
+/// \ingroup PkgIndexedTriangulation2Ref
+/// The kinds of triangulations, models of `TriangulationVariant_2`.
+
+/// \defgroup PkgIndexedTriangulation2Tags Intersection Tags and Exceptions
+/// \ingroup PkgIndexedTriangulation2Ref
+
+/// \defgroup PkgIndexedTriangulation2Functions Triangulation Functions
+/// \ingroup PkgIndexedTriangulation2Ref
+/// The free functions operating on `CGAL::Indexed_triangulation_2`.
+
+/// \defgroup PkgIndexedTriangulation2Combinatorics Combinatorial Access
+/// \ingroup PkgIndexedTriangulation2Functions
+
+/// \defgroup PkgIndexedTriangulation2Access Geometric Access and Ranges
+/// \ingroup PkgIndexedTriangulation2Functions
+
+/// \defgroup PkgIndexedTriangulation2Location Point Location
+/// \ingroup PkgIndexedTriangulation2Functions
+
+/// \defgroup PkgIndexedTriangulation2Insertion Insertion
+/// \ingroup PkgIndexedTriangulation2Functions
+
+/// \defgroup PkgIndexedTriangulation2Removal Removal
+/// \ingroup PkgIndexedTriangulation2Functions
+
+/// \defgroup PkgIndexedTriangulation2Constraints Constraints
+/// \ingroup PkgIndexedTriangulation2Functions
+
+/// \defgroup PkgIndexedTriangulation2Validity Validity
+/// \ingroup PkgIndexedTriangulation2Functions
+
+/*!
+\addtogroup PkgIndexedTriangulation2Ref
+\cgalPkgDescriptionBegin{Indexed 2D Triangulations,PkgIndexedTriangulation2}
+\cgalPkgPicture{indexed_triangulation_2.png}
+\cgalPkgSummaryBegin
+\cgalPkgAuthors{Andreas Fabri}
+\cgalPkgDesc{This package provides two-dimensional triangulations stored in an index-based data structure
+with property maps, in the spirit of `Surface_mesh`, and manipulated with free functions.
+A triangulation combines a space (the plane, the flat torus) with a variant (Delaunay, regular,
+constrained, constrained with a hierarchy of polyline constraints).}
+\cgalPkgManuals{Chapter_Indexed_2D_Triangulations,PkgIndexedTriangulation2Ref}
+\cgalPkgSummaryEnd
+\cgalPkgShortInfoBegin
+\cgalPkgSince{7.0}
+\cgalPkgDependsOn{\ref PkgSTLExtension, \ref PkgPropertyMap}
+\cgalPkgBib{cgal:itr2}
+\cgalPkgLicense{\ref licensesGPL "GPL"}
+\cgalPkgShortInfoEnd
+\cgalPkgDescriptionEnd
+
+\cgalClassifedRefPages
+
+\cgalCRPSection{Concepts}
+- `IndexedTriangulationDataStructure_2`
+- `TriangulationDataStructureVisitor_2`
+- `TriangulationSpace_2`
+- `TriangulationVariant_2`
+- `IndexedTriangulationTraits_2`
+- `IndexedDelaunayTriangulationTraits_2`
+- `IndexedRegularTriangulationTraits_2`
+- `IndexedConstrainedTriangulationTraits_2`
+
+\cgalCRPSection{Data Structure}
+- `CGAL::Indexed_triangulation_data_structure_2`
+- `CGAL::TDS_2_traits<TDS>`
+- `CGAL::No_tds_visitor`
+- `CGAL::Compose_tds_visitor<Visitors...>`
+- \link PkgIndexedTriangulation2TDSFunctions Data Structure Functions \endlink
+- \link PkgIndexedTriangulation2TDSOperations Combinatorial Operations \endlink
+
+\cgalCRPSection{Triangulation Classes}
+- `CGAL::Indexed_triangulation_2<GT,TDS,Variant,Space>`
+- `CGAL::Indexed_Delaunay_triangulation_2<GT,TDS>`
+- `CGAL::Indexed_regular_triangulation_2<GT,TDS>`
+- `CGAL::Indexed_constrained_triangulation_2<GT,Itag,TDS>`
+- `CGAL::Indexed_constrained_Delaunay_triangulation_2<GT,Itag,TDS>`
+- `CGAL::Indexed_constrained_Delaunay_triangulation_plus_2<GT,Itag,TDS>`
+- `CGAL::Indexed_periodic_triangulation_2<GT,TDS>`
+- `CGAL::Indexed_periodic_Delaunay_triangulation_2<GT,TDS>`
+
+\cgalCRPSection{Spaces}
+- `CGAL::Plane_space`
+- `CGAL::Flat_torus_space<FT,TDS>`
+- `CGAL::Torus_offset`
+
+\cgalCRPSection{Variants}
+- `CGAL::Triangulation_variant_base`
+- `CGAL::Basic_triangulation_tag`
+- `CGAL::Delaunay_triangulation_tag`
+- `CGAL::Regular_triangulation_variant<TDS>`
+- `CGAL::Constrained_triangulation_variant<Itag,TDS,Delaunay>`
+- `CGAL::Constrained_Delaunay_triangulation_variant<Itag,TDS>`
+- `CGAL::Constraint_hierarchy<Base>`
+- `CGAL::Repair_action`
+
+\cgalCRPSection{Intersection Tags}
+The tags are the ones of `Constrained_triangulation_2`.
+- `CGAL::No_constraint_intersection_tag`
+- `CGAL::No_constraint_intersection_requiring_constructions_tag`
+- `CGAL::Exact_predicates_tag`
+- `CGAL::Exact_intersections_tag`
+- `CGAL::Constraint_intersection_exception`
+
+\cgalCRPSection{Free Functions}
+- \link PkgIndexedTriangulation2Combinatorics Combinatorial Access \endlink
+- \link PkgIndexedTriangulation2Access Geometric Access and Ranges \endlink
+- \link PkgIndexedTriangulation2Location Point Location \endlink: `CGAL::locate()`, `CGAL::Locate_result`, `CGAL::Locate_type`
+- \link PkgIndexedTriangulation2Insertion Insertion \endlink: `CGAL::insert()`, `CGAL::restore_after_insertion()`
+- \link PkgIndexedTriangulation2Removal Removal \endlink: `CGAL::remove()`
+- \link PkgIndexedTriangulation2Constraints Constraints \endlink: `CGAL::insert_constraint()`, `CGAL::insert_polyline_constraint()`, `CGAL::remove_constraint()`, `CGAL::remove_incident_constraints()`, `CGAL::incident_constrained_edges()`, `CGAL::Constraint_id`
+- \link PkgIndexedTriangulation2Validity Validity \endlink: `CGAL::is_valid()`, `CGAL::is_delaunay()`, `CGAL::is_regular()`
+*/
