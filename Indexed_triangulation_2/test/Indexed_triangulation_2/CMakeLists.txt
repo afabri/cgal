@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.12...4.4)
-project(Indexed_triangulation_2_Examples)
+project(Indexed_triangulation_2_Tests)
 
 find_package(CGAL REQUIRED)
 

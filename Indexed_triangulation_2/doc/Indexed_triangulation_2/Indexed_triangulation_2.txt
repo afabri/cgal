@@ -488,10 +488,6 @@ constraint against its input polyline.
   container of `Surface_mesh`. It has no order-preserving compaction, so
   `collect_garbage()` compacts with element swaps, which copies values.
   A move-aware `compact()` in the container would be cheaper.
-- The intersection tags are the ones of `Constrained_triangulation_2`, so
-  `Indexed_constrained_triangulation_2.h` includes
-  `<CGAL/Constrained_triangulation_2.h>`. Moving the four tag structs into a
-  small header of their own would remove that heavy include.
 
 \subsection ITR2_Design_Roadmap Roadmap
 

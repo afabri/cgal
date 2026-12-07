@@ -118,7 +118,7 @@ constrained, constrained with a hierarchy of polyline constraints).}
 - `CGAL::Repair_action`
 
 \cgalCRPSection{Intersection Tags}
-The tags are the ones of `Constrained_triangulation_2`.
+The tags are shared with `Constrained_triangulation_2`, and defined in `<CGAL/tags.h>`.
 - `CGAL::No_constraint_intersection_tag`
 - `CGAL::No_constraint_intersection_requiring_constructions_tag`
 - `CGAL::Exact_predicates_tag`
