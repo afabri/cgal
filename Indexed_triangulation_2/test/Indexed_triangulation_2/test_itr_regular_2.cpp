@@ -42,8 +42,8 @@ void brute_force(const RT& rt, const std::vector<WPoint>& pts)
   // every input point has a vertex (visible or hidden), and the counts match
   std::size_t hidden = 0;
   for(auto v : hidden_vertices(rt)) { CHECK(is_hidden(v, rt)); ++hidden; }
-  CHECK(CGAL::number_of_finite_vertices(rt) + hidden + 1 == num_vertices(rt));
-  CHECK(num_vertices(rt) == pts.size() + 1);
+  CHECK(CGAL::number_of_finite_vertices(rt) + hidden + 1 == rt.tds().number_of_vertices());
+  CHECK(rt.tds().number_of_vertices() == pts.size() + 1);
 }
 
 void run(const std::vector<WPoint>& pts, bool each_step)

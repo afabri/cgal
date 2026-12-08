@@ -10,6 +10,10 @@
 /// \ingroup PkgIndexedTriangulation2TDS
 /// Navigation in the data structure.
 
+/// \defgroup PkgIndexedTriangulation2TDSGraph Graph View of the Data Structure
+/// \ingroup PkgIndexedTriangulation2TDS
+/// The functions making the data structure a model of the graph concepts of the BGL package.
+
 /// \defgroup PkgIndexedTriangulation2TDSOperations Combinatorial Operations
 /// \ingroup PkgIndexedTriangulation2TDS
 
@@ -30,6 +34,10 @@
 /// \defgroup PkgIndexedTriangulation2Functions Triangulation Functions
 /// \ingroup PkgIndexedTriangulation2Ref
 /// The free functions operating on `CGAL::Indexed_triangulation_2`.
+
+/// \defgroup PkgIndexedTriangulation2Graph Graph View
+/// \ingroup PkgIndexedTriangulation2Functions
+/// The functions making a triangulation a model of the graph concepts of the BGL package.
 
 /// \defgroup PkgIndexedTriangulation2Combinatorics Combinatorial Access
 /// \ingroup PkgIndexedTriangulation2Functions
@@ -86,10 +94,10 @@ constrained, constrained with a hierarchy of polyline constraints).}
 
 \cgalCRPSection{Data Structure}
 - `CGAL::Indexed_triangulation_data_structure_2`
-- `CGAL::TDS_2_traits<TDS>`
 - `CGAL::No_tds_visitor`
 - `CGAL::Compose_tds_visitor<Visitors...>`
 - \link PkgIndexedTriangulation2TDSFunctions Data Structure Functions \endlink
+- \link PkgIndexedTriangulation2TDSGraph Graph View of the Data Structure \endlink
 - \link PkgIndexedTriangulation2TDSOperations Combinatorial Operations \endlink
 
 \cgalCRPSection{Triangulation Classes}
@@ -126,11 +134,12 @@ The tags are shared with `Constrained_triangulation_2`, and defined in `<CGAL/ta
 - `CGAL::Constraint_intersection_exception`
 
 \cgalCRPSection{Free Functions}
+- \link PkgIndexedTriangulation2Graph Graph View \endlink
 - \link PkgIndexedTriangulation2Combinatorics Combinatorial Access \endlink
 - \link PkgIndexedTriangulation2Access Geometric Access and Ranges \endlink
 - \link PkgIndexedTriangulation2Location Point Location \endlink: `CGAL::locate()`, `CGAL::Locate_result`, `CGAL::Locate_type`
 - \link PkgIndexedTriangulation2Insertion Insertion \endlink: `CGAL::insert()`, `CGAL::restore_after_insertion()`
 - \link PkgIndexedTriangulation2Removal Removal \endlink: `CGAL::remove()`
-- \link PkgIndexedTriangulation2Constraints Constraints \endlink: `CGAL::insert_constraint()`, `CGAL::insert_polyline_constraint()`, `CGAL::remove_constraint()`, `CGAL::remove_incident_constraints()`, `CGAL::incident_constrained_edges()`, `CGAL::Constraint_id`
+- \link PkgIndexedTriangulation2Constraints Constraints \endlink: `CGAL::insert_constraint()`, `CGAL::insert_polyline_constraint()`, `CGAL::remove_constraint()`, `CGAL::remove_incident_constraints()`, `CGAL::is_constrained()`, `CGAL::constrained_edge_map()`, `CGAL::Constrained_edge_map`, `CGAL::constrained_edges()`, `CGAL::incident_constrained_edges()`, `CGAL::Constraint_id`
 - \link PkgIndexedTriangulation2Validity Validity \endlink: `CGAL::is_valid()`, `CGAL::is_delaunay()`, `CGAL::is_regular()`
 */

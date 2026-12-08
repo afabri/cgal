@@ -9,6 +9,7 @@
 // Exact_predicates_exact_constructions_kernel in general.
 
 #include <CGAL/Indexed_triangulation_data_structure_2.h>
+#include <boost/graph/graph_traits.hpp>
 #include <CGAL/enum.h>
 #include <CGAL/Kernel/global_functions_2.h>
 
@@ -20,12 +21,12 @@
 
 namespace test_itr {
 
-// Generic code, written only with TDS_2_traits and free functions.
+// Generic code, written only with boost::graph_traits and the BGL free functions.
 template <class G>
 std::size_t sum_of_degrees(const G& g)
 {
   std::size_t s = 0;
-  for(typename CGAL::TDS_2_traits<G>::vertex_descriptor v : vertices(g)) s += degree(v, g);
+  for(typename boost::graph_traits<G>::vertex_descriptor v : vertices(g)) s += degree(v, g);
   return s;
 }
 

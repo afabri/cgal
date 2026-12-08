@@ -15,6 +15,9 @@
 #include <CGAL/assertions.h>
 #include <CGAL/Surface_mesh/Properties.h>
 #include <CGAL/Iterator_range.h>
+#include <CGAL/boost/graph/iterator.h>
+#include <CGAL/boost/graph/properties.h>
+#include <boost/graph/graph_traits.hpp>
 #include <boost/iterator/iterator_facade.hpp>
 #include <boost/property_map/property_map.hpp>
 
@@ -92,6 +95,59 @@ public:
   { return f.is_valid() ? (os << 'f' << f.idx()) : (os << "f-null"); }
 };
 
+// The halfedge of face `f` opposite to its vertex `i`, encoded as `3 * f + i`.
+// It goes from `vertex(f, ccw(i))` to `vertex(f, cw(i))`.
+class Halfedge_index : public Index<Halfedge_index>
+{
+public:
+  using Index<Halfedge_index>::Index;
+
+  Halfedge_index(Face_index f, int i)
+    : Index<Halfedge_index>(f.is_valid() ? size_type(3 * f.idx() + size_type(i))
+                                         : (std::numeric_limits<size_type>::max)())
+  { CGAL_precondition(0 <= i && i < 3); }
+
+  // The face of the data structure containing the halfedge. In a
+  // triangulation it may be an infinite face, for which `face(h, tr)`
+  // returns the null face.
+  Face_index face() const { return is_valid() ? Face_index(idx() / 3) : Face_index(); }
+  // The index, in `face()`, of the vertex opposite to the halfedge.
+  int index() const { return int(idx() % 3); }
+
+  friend std::ostream& operator<<(std::ostream& os, const Halfedge_index& h)
+  { return h.is_valid() ? (os << 'h' << h.face().idx() << ':' << h.index()) : (os << "h-null"); }
+};
+
+// An edge: one of its halfedges, and the smaller of its two halfedge indices,
+// which identifies the edge. Two edge indices are equal if they are the same
+// edge, whatever halfedge they hold. `halfedge()` returns the halfedge the
+// edge was made from, so that `source()` and `target()` of an out-edge are
+// the expected vertices.
+class Edge_index
+{
+public:
+  using size_type = std::uint32_t;
+
+  Edge_index() = default;
+  Edge_index(Halfedge_index h, Halfedge_index key) : h_(h), key_(key) {}
+
+  Halfedge_index halfedge() const { return h_; }
+  // The smaller of the two halfedge indices; not dense.
+  size_type idx() const { return key_.idx(); }
+  bool is_valid() const { return h_.is_valid(); }
+
+  friend bool operator==(const Edge_index& a, const Edge_index& b) { return a.key_ == b.key_; }
+  friend bool operator!=(const Edge_index& a, const Edge_index& b) { return a.key_ != b.key_; }
+  friend bool operator< (const Edge_index& a, const Edge_index& b) { return a.key_ <  b.key_; }
+  friend std::size_t hash_value(const Edge_index& e) { return e.key_.idx(); }
+
+  friend std::ostream& operator<<(std::ostream& os, const Edge_index& e)
+  { return e.is_valid() ? (os << 'e' << e.key_.face().idx() << ':' << e.key_.index()) : (os << "e-null"); }
+
+private:
+  Halfedge_index h_, key_;
+};
+
 // ---------------------------------------------------------------------------
 // Property maps: the ones of CGAL's property container (the one used by
 // Surface_mesh), so that the two data structures share one implementation.
@@ -128,7 +184,11 @@ An index-based triangulation data structure, in the spirit of
 per element, the connectivity included, lives in a property array of a
 property container. The class has a minimal set of member functions; the
 navigation and modification API is a set of free functions, like the BGL API
-of `Surface_mesh`, and `TDS_2_traits` plays the role of `boost::graph_traits`.
+of `Surface_mesh`. The data structure is a model of the graph concepts of the
+\ref PkgBGL "CGAL BGL package" (`FaceListGraph`, `HalfedgeListGraph`,
+`EdgeListGraph`, `VertexListGraph`, `IncidenceGraph`, `AdjacencyGraph`): in
+dimension 2 it is a closed surface, the infinite vertex and the infinite faces
+included.
 
 The conventions are the ones of `Triangulation_data_structure_2`:
 - the vertices of a face are indexed 0, 1, 2 in counterclockwise order;
@@ -162,8 +222,15 @@ public:
   using Vertex_index = ITDS_2_internal::Vertex_index;
   /// The face index. Default constructed, it is the null face.
   using Face_index   = ITDS_2_internal::Face_index;
-  /// An edge: a face and the index of the vertex opposite to the edge.
-  using Edge         = std::pair<Face_index, int>;
+  /// The halfedge index: the halfedge of face `f` opposite to its vertex `i`,
+  /// constructed as `Halfedge_index(f, i)` and encoded as `3 * f + i`. It
+  /// goes from `vertex(f, ccw(i))` to `vertex(f, cw(i))`. `h.face()` and
+  /// `h.index()` return `f` and `i`. Default constructed, it is the null halfedge.
+  using Halfedge_index = ITDS_2_internal::Halfedge_index;
+  /// The edge index. It holds one of the two halfedges of the edge,
+  /// `e.halfedge()`, and compares equal to the edge index made from the other
+  /// one. Edge indices are obtained with `edge(h, tds)`.
+  using Edge_index     = ITDS_2_internal::Edge_index;
 
   /// The property map of the property of value type `T` attached to the
   /// elements of index type `I` (`Vertex_index` or `Face_index`). It is a
@@ -593,69 +660,6 @@ Indexed_triangulation_data_structure_2::capacity<Indexed_triangulation_data_stru
 /// \endcond
 
 // ---------------------------------------------------------------------------
-// Traits (the counterpart of boost::graph_traits)
-// ---------------------------------------------------------------------------
-
-/*!
-\ingroup PkgIndexedTriangulation2TDS
-
-The types of a triangulation data structure, the counterpart of
-`boost::graph_traits`: generic code written against these types and the free
-functions runs on any model, the data structure itself as well as
-`Indexed_triangulation_2`.
-
-The primary template reads the nested types `vertex_descriptor`,
-`face_descriptor`, `vertex_iterator`, `face_iterator` and `size_type`, and the
-static functions `null_vertex()` and `null_face()`; other models either
-provide them or specialize the traits.
-*/
-template <class TDS>
-struct TDS_2_traits
-{
-  /// The vertex descriptor.
-  using vertex_descriptor   = typename TDS::vertex_descriptor;
-  /// The face descriptor.
-  using face_descriptor     = typename TDS::face_descriptor;
-  /// The edge descriptor: a face and the index of the vertex opposite to the edge.
-  using edge_descriptor     = std::pair<face_descriptor, int>;
-  /// Iterator over the vertices.
-  using vertex_iterator     = typename TDS::vertex_iterator;
-  /// Iterator over the faces.
-  using face_iterator       = typename TDS::face_iterator;
-  /// Size type for vertices.
-  using vertices_size_type  = typename TDS::size_type;
-  /// Size type for faces.
-  using faces_size_type     = typename TDS::size_type;
-
-  /// The null vertex.
-  static vertex_descriptor null_vertex() { return TDS::null_vertex(); }
-  /// The null face.
-  static face_descriptor null_face() { return TDS::null_face(); }
-};
-
-/// \cond SKIP_IN_MANUAL
-template <>
-struct TDS_2_traits<Indexed_triangulation_data_structure_2>
-{
-  using TDS = Indexed_triangulation_data_structure_2;
-
-  using vertex_descriptor   = TDS::Vertex_index;
-  using face_descriptor     = TDS::Face_index;
-  using edge_descriptor     = TDS::Edge;
-  using vertex_iterator     = TDS::Vertex_iterator;
-  using face_iterator       = TDS::Face_iterator;
-  using vertices_size_type  = TDS::size_type;
-  using faces_size_type     = TDS::size_type;
-
-  static vertex_descriptor null_vertex() { return vertex_descriptor(); }
-  static face_descriptor null_face() { return face_descriptor(); }
-};
-
-template <class TDS>
-struct TDS_2_traits<const TDS> : TDS_2_traits<TDS> {};
-/// \endcond
-
-// ---------------------------------------------------------------------------
 // Free functions
 // ---------------------------------------------------------------------------
 
@@ -675,10 +679,12 @@ inline constexpr int cw(int i)  { return (i + 2) % 3; }
 inline ITDS_2::Vertex_range vertices(const ITDS_2& tds) { return tds.vertices(); }
 /// The faces which are not removed.
 inline ITDS_2::Face_range   faces(const ITDS_2& tds)    { return tds.faces(); }
-/// The number of vertices.
-inline ITDS_2::size_type num_vertices(const ITDS_2& tds) { return tds.number_of_vertices(); }
-/// The number of faces.
-inline ITDS_2::size_type num_faces(const ITDS_2& tds)    { return tds.number_of_faces(); }
+/// An upper bound of the vertex indices, as required by the BGL: the number of
+/// vertices, the removed ones included. The number of vertices is `tds.number_of_vertices()`.
+inline ITDS_2::size_type num_vertices(const ITDS_2& tds) { return tds.capacity<ITDS_2::Vertex_index>(); }
+/// An upper bound of the face indices, as required by the BGL: the number of
+/// faces, the removed ones included. The number of faces is `tds.number_of_faces()`.
+inline ITDS_2::size_type num_faces(const ITDS_2& tds)    { return tds.capacity<ITDS_2::Face_index>(); }
 /// The dimension.
 inline int dimension(const ITDS_2& tds) { return tds.dimension(); }
 
@@ -709,9 +715,6 @@ inline void set_vertex(ITDS_2::Face_index f, int i, ITDS_2::Vertex_index v, ITDS
 inline ITDS_2::Face_index neighbor(ITDS_2::Face_index f, int i, const ITDS_2& tds) { return tds.neighbor(f, i); }
 /// Sets the neighbor of `f` opposite to its vertex `i` (low level).
 inline void set_neighbor(ITDS_2::Face_index f, int i, ITDS_2::Face_index n, ITDS_2& tds) { tds.set_neighbor(f, i, n); }
-
-/// The edge of `f` opposite to its vertex `i`.
-inline ITDS_2::Edge edge(ITDS_2::Face_index f, int i, const ITDS_2&) { return { f, i }; }
 
 /// Whether `v` is a vertex of `f`.
 inline bool has_vertex(ITDS_2::Face_index f, ITDS_2::Vertex_index v, const ITDS_2& tds)
@@ -764,12 +767,6 @@ inline int mirror_index(ITDS_2::Face_index f, int i, const ITDS_2& tds)
 inline ITDS_2::Vertex_index mirror_vertex(ITDS_2::Face_index f, int i, const ITDS_2& tds)
 {
   return tds.vertex(tds.neighbor(f, i), mirror_index(f, i, tds));
-}
-
-/// The same edge, seen from the other face.
-inline ITDS_2::Edge mirror_edge(const ITDS_2::Edge& e, const ITDS_2& tds)
-{
-  return { tds.neighbor(e.first, e.second), mirror_index(e.first, e.second, tds) };
 }
 
 /// Makes `f0` and `f1` neighbors through their edges `i0` and `i1`.
@@ -829,46 +826,431 @@ private:
   bool done_ = true;
 };
 
+// The faces around `v`, counterclockwise, starting from `face(v)`: a full turn.
+// Internal: the API is `faces_around_target()` of the BGL package.
+inline Iterator_range<Around_vertex_iterator<false>>
+faces_around_vertex(Vertex_index v, const Indexed_triangulation_data_structure_2& tds)
+{
+  CGAL_precondition(tds.dimension() == 2);
+  return { Around_vertex_iterator<false>(v, tds, false), Around_vertex_iterator<false>(v, tds, true) };
+}
+
+// The vertices adjacent to `v`, counterclockwise.
+// Internal: the API is `vertices_around_target()` of the BGL package.
+inline Iterator_range<Around_vertex_iterator<true>>
+vertices_around_vertex(Vertex_index v, const Indexed_triangulation_data_structure_2& tds)
+{
+  CGAL_precondition(tds.dimension() == 2);
+  return { Around_vertex_iterator<true>(v, tds, false), Around_vertex_iterator<true>(v, tds, true) };
+}
+
 } // namespace ITDS_2_internal
 /// \endcond
 
-/// \ingroup PkgIndexedTriangulation2TDS
-/// Forward iterator over the faces around a vertex, counterclockwise.
-using ITDS_2_face_around_vertex_iterator   = ITDS_2_internal::Around_vertex_iterator<false>;
-/// \ingroup PkgIndexedTriangulation2TDS
-/// Forward iterator over the vertices adjacent to a vertex, counterclockwise.
-using ITDS_2_vertex_around_vertex_iterator = ITDS_2_internal::Around_vertex_iterator<true>;
+// ---------------------------------------------------------------------------
+// The graph view (CGAL BGL package): halfedges and edges
+// ---------------------------------------------------------------------------
 
-/// \addtogroup PkgIndexedTriangulation2TDSFunctions
+/// \addtogroup PkgIndexedTriangulation2TDSGraph
+/// The data structure as a graph of the \ref PkgBGL "CGAL BGL package". In
+/// dimension 2 it is a closed surface: every halfedge has a face, and there is
+/// no border. In dimension 1 the edges are the faces of the data structure,
+/// as halfedges `Halfedge_index(f, 2)`, and only `vertices()`, `edges()`,
+/// `source()` and `target()` of an edge are defined. The functions on
+/// halfedges require dimension 2.
+///
+/// The functions below are the ones a model of the graph concepts provides;
+/// circulation around a vertex or a face (`halfedges_around_target()`,
+/// `faces_around_target()`, `vertices_around_target()`, ...) and the other
+/// higher-level functions come from the BGL package, written once for all
+/// models.
 /// @{
 
-/// The faces around `v`, counterclockwise, starting from `face(v, tds)`. In
-/// dimension 2 the data structure is a closed surface, so a full turn is made.
-/// \pre `dimension(tds) == 2` and `v` is not isolated
-inline Iterator_range<ITDS_2_face_around_vertex_iterator>
-faces_around_vertex(ITDS_2::Vertex_index v, const ITDS_2& tds)
-{
-  CGAL_precondition(tds.dimension() == 2);
-  return { ITDS_2_face_around_vertex_iterator(v, tds, false),
-           ITDS_2_face_around_vertex_iterator(v, tds, true) };
-}
+/// The source of `h`: `vertex(h.face(), ccw(h.index()))`.
+inline ITDS_2::Vertex_index source(ITDS_2::Halfedge_index h, const ITDS_2& tds)
+{ return tds.vertex(h.face(), ccw(h.index())); }
 
-/// The vertices adjacent to `v`, counterclockwise.
-/// \pre `dimension(tds) == 2` and `v` is not isolated
-inline Iterator_range<ITDS_2_vertex_around_vertex_iterator>
-vertices_around_vertex(ITDS_2::Vertex_index v, const ITDS_2& tds)
-{
-  CGAL_precondition(tds.dimension() == 2);
-  return { ITDS_2_vertex_around_vertex_iterator(v, tds, false),
-           ITDS_2_vertex_around_vertex_iterator(v, tds, true) };
-}
+/// The target of `h`: `vertex(h.face(), cw(h.index()))`.
+inline ITDS_2::Vertex_index target(ITDS_2::Halfedge_index h, const ITDS_2& tds)
+{ return tds.vertex(h.face(), cw(h.index())); }
 
-/// The number of faces around `v`.
+/// The next halfedge of the face of `h`.
+inline ITDS_2::Halfedge_index next(ITDS_2::Halfedge_index h, const ITDS_2&)
+{ return ITDS_2::Halfedge_index(h.face(), ccw(h.index())); }
+
+/// The previous halfedge of the face of `h`.
+inline ITDS_2::Halfedge_index prev(ITDS_2::Halfedge_index h, const ITDS_2&)
+{ return ITDS_2::Halfedge_index(h.face(), cw(h.index())); }
+
+/// The opposite halfedge, in `neighbor(h.face(), h.index())`.
 /// \pre `dimension(tds) == 2`
-inline std::size_t degree(ITDS_2::Vertex_index v, const ITDS_2& tds)
+inline ITDS_2::Halfedge_index opposite(ITDS_2::Halfedge_index h, const ITDS_2& tds)
 {
-  return faces_around_vertex(v, tds).size();
+  CGAL_precondition(tds.dimension() == 2);
+  return ITDS_2::Halfedge_index(tds.neighbor(h.face(), h.index()), mirror_index(h.face(), h.index(), tds));
 }
+
+/// The edge of `h`, with `halfedge(edge(h, tds), tds) == h`.
+inline ITDS_2::Edge_index edge(ITDS_2::Halfedge_index h, const ITDS_2& tds)
+{
+  if(tds.dimension() != 2) return ITDS_2::Edge_index(h, h);
+  const ITDS_2::Halfedge_index o = opposite(h, tds);
+  return ITDS_2::Edge_index(h, (std::min)(h, o));
+}
+
+/// The halfedge `e` was made from.
+inline ITDS_2::Halfedge_index halfedge(ITDS_2::Edge_index e, const ITDS_2&) { return e.halfedge(); }
+
+/// The source of `e`: the source of `halfedge(e, tds)`.
+inline ITDS_2::Vertex_index source(ITDS_2::Edge_index e, const ITDS_2& tds) { return source(e.halfedge(), tds); }
+
+/// The target of `e`: the target of `halfedge(e, tds)`.
+inline ITDS_2::Vertex_index target(ITDS_2::Edge_index e, const ITDS_2& tds) { return target(e.halfedge(), tds); }
+
+/// A halfedge with target `v`, in `face(v, tds)`; the null halfedge for an isolated vertex.
+/// \pre `dimension(tds) == 2`
+inline ITDS_2::Halfedge_index halfedge(ITDS_2::Vertex_index v, const ITDS_2& tds)
+{
+  CGAL_precondition(tds.dimension() == 2);
+  const ITDS_2::Face_index f = tds.face(v);
+  if(!f.is_valid()) return ITDS_2::Halfedge_index();
+  return ITDS_2::Halfedge_index(f, ccw(index(f, v, tds)));
+}
+
+/// The halfedge `Halfedge_index(f, 0)` of `f`.
+inline ITDS_2::Halfedge_index halfedge(ITDS_2::Face_index f, const ITDS_2&)
+{ return ITDS_2::Halfedge_index(f, 0); }
+
+/// The face of `h`: `h.face()`. There is no border.
+inline ITDS_2::Face_index face(ITDS_2::Halfedge_index h, const ITDS_2&) { return h.face(); }
+
+/// The number of halfedges of `f`: 3.
+inline ITDS_2::size_type degree(ITDS_2::Face_index, const ITDS_2&) { return 3; }
+/// @}
+
+/// \cond SKIP_IN_MANUAL
+namespace ITDS_2_internal {
+
+// The halfedges of all faces of the data structure, whatever the dimension.
+class Halfedge_iterator
+  : public boost::iterator_facade<Halfedge_iterator, Halfedge_index,
+                                  boost::bidirectional_traversal_tag, Halfedge_index>
+{
+  using TDS = Indexed_triangulation_data_structure_2;
+
+public:
+  Halfedge_iterator() = default;
+  explicit Halfedge_iterator(TDS::Face_iterator f) : f_(f) {}
+
+private:
+  friend class boost::iterator_core_access;
+
+  Halfedge_index dereference() const { return Halfedge_index(*f_, i_); }
+  bool equal(const Halfedge_iterator& o) const { return f_ == o.f_ && i_ == o.i_; }
+  void increment() { if(++i_ == 3) { i_ = 0; ++f_; } }
+  void decrement() { if(i_ == 0) { --f_; i_ = 2; } else --i_; }
+
+  TDS::Face_iterator f_;
+  int i_ = 0;
+};
+
+// The edges: in dimension 2 the halfedges smaller than their opposite, in
+// dimension 1 the halfedges `(f, 2)`.
+class Edge_iterator
+  : public boost::iterator_facade<Edge_iterator, Edge_index,
+                                  boost::forward_traversal_tag, Edge_index>
+{
+  using TDS = Indexed_triangulation_data_structure_2;
+
+public:
+  Edge_iterator() = default;
+  Edge_iterator(Halfedge_iterator cur, Halfedge_iterator end, const TDS& tds)
+    : cur_(cur), end_(end), tds_(&tds) { skip(); }
+
+private:
+  friend class boost::iterator_core_access;
+
+  bool keep(Halfedge_index h) const
+  {
+    if(tds_->dimension() == 1) return h.index() == 2;
+    return h < opposite(h, *tds_);
+  }
+  void skip() { while(cur_ != end_ && !keep(*cur_)) ++cur_; }
+
+  Edge_index dereference() const { return Edge_index(*cur_, *cur_); }
+  bool equal(const Edge_iterator& o) const { return cur_ == o.cur_; }
+  void increment() { ++cur_; skip(); }
+
+  Halfedge_iterator cur_, end_;
+  const TDS* tds_ = nullptr;
+};
+
+} // namespace ITDS_2_internal
+/// \endcond
+
+/// \addtogroup PkgIndexedTriangulation2TDSGraph
+/// @{
+
+/// The halfedges; empty unless `dimension(tds) == 2`.
+inline Iterator_range<ITDS_2_internal::Halfedge_iterator> halfedges(const ITDS_2& tds)
+{
+  using I = ITDS_2_internal::Halfedge_iterator;
+  const I end(tds.faces().end());
+  return make_range(tds.dimension() == 2 ? I(tds.faces().begin()) : end, end);
+}
+
+/// The edges, each one once; empty if `dimension(tds) < 1`.
+inline Iterator_range<ITDS_2_internal::Edge_iterator> edges(const ITDS_2& tds)
+{
+  using H = ITDS_2_internal::Halfedge_iterator;
+  using I = ITDS_2_internal::Edge_iterator;
+  const H end(tds.faces().end());
+  const H begin = tds.dimension() >= 1 ? H(tds.faces().begin()) : end;
+  return make_range(I(begin, end, tds), I(end, end, tds));
+}
+
+/// An upper bound of the halfedge indices: `3 * num_faces(tds)`.
+inline ITDS_2::size_type num_halfedges(const ITDS_2& tds) { return 3 * num_faces(tds); }
+
+/// An upper bound of the edge indices: `3 * num_faces(tds)`. The index of an
+/// edge is the smaller index of its two halfedges, so the bound is twice the
+/// number of edges.
+inline ITDS_2::size_type num_edges(const ITDS_2& tds) { return 3 * num_faces(tds); }
+/// @}
+
+} // namespace CGAL
+
+/// \cond SKIP_IN_MANUAL
+namespace boost {
+
+template <>
+struct graph_traits<CGAL::Indexed_triangulation_data_structure_2>
+{
+private:
+  using G = CGAL::Indexed_triangulation_data_structure_2;
+  struct ITDS_2_traversal_category : public virtual bidirectional_graph_tag,
+                                     public virtual vertex_list_graph_tag,
+                                     public virtual edge_list_graph_tag,
+                                     public virtual adjacency_graph_tag {};
+public:
+  using vertex_descriptor      = G::Vertex_index;
+  using halfedge_descriptor    = G::Halfedge_index;
+  using edge_descriptor        = G::Edge_index;
+  using face_descriptor        = G::Face_index;
+
+  using directed_category      = undirected_tag;
+  using edge_parallel_category = disallow_parallel_edge_tag;
+  using traversal_category     = ITDS_2_traversal_category;
+
+  using vertex_iterator        = G::Vertex_iterator;
+  using halfedge_iterator      = CGAL::ITDS_2_internal::Halfedge_iterator;
+  using edge_iterator          = CGAL::ITDS_2_internal::Edge_iterator;
+  using face_iterator          = G::Face_iterator;
+  using out_edge_iterator      = CGAL::Out_edge_iterator<G>;
+  using in_edge_iterator       = CGAL::In_edge_iterator<G>;
+  using adjacency_iterator     = CGAL::Vertex_around_target_iterator<G>;
+
+  using vertices_size_type     = G::size_type;
+  using halfedges_size_type    = G::size_type;
+  using edges_size_type        = G::size_type;
+  using faces_size_type        = G::size_type;
+  using degree_size_type       = G::size_type;
+
+  static vertex_descriptor   null_vertex()   { return vertex_descriptor(); }
+  static halfedge_descriptor null_halfedge() { return halfedge_descriptor(); }
+  static face_descriptor     null_face()     { return face_descriptor(); }
+};
+
+template <>
+struct graph_traits<const CGAL::Indexed_triangulation_data_structure_2>
+  : graph_traits<CGAL::Indexed_triangulation_data_structure_2> {};
+
+} // namespace boost
+/// \endcond
+
+namespace CGAL {
+
+/// \cond SKIP_IN_MANUAL
+namespace ITDS_2_internal {
+
+// The functions of the graph concepts which only depend on the halfedge
+// navigation: written once, for the data structure and for the triangulations.
+
+template <class G>
+std::pair<typename boost::graph_traits<G>::halfedge_descriptor, bool>
+halfedge_between(typename boost::graph_traits<G>::vertex_descriptor u,
+                 typename boost::graph_traits<G>::vertex_descriptor v, const G& g)
+{
+  using H = typename boost::graph_traits<G>::halfedge_descriptor;
+  const H h0 = halfedge(v, g);
+  if(h0 != H())
+    for(H h : halfedges_around_target(h0, g))
+      if(source(h, g) == u) return { h, true };
+  return { H(), false };
+}
+
+template <class G>
+typename boost::graph_traits<G>::degree_size_type
+vertex_degree(typename boost::graph_traits<G>::vertex_descriptor v, const G& g)
+{
+  using H = typename boost::graph_traits<G>::halfedge_descriptor;
+  const H h0 = halfedge(v, g);
+  typename boost::graph_traits<G>::degree_size_type n = 0;
+  if(h0 != H())
+    for(H h : halfedges_around_target(h0, g)) { CGAL_USE(h); ++n; }
+  return n;
+}
+
+template <class G>
+Iterator_range<Out_edge_iterator<G>>
+out_edges_of(typename boost::graph_traits<G>::vertex_descriptor v, const G& g)
+{
+  const auto h = halfedge(v, g);
+  return make_range(Out_edge_iterator<G>(h, g), Out_edge_iterator<G>(h, g, 1));
+}
+
+template <class G>
+Iterator_range<In_edge_iterator<G>>
+in_edges_of(typename boost::graph_traits<G>::vertex_descriptor v, const G& g)
+{
+  const auto h = halfedge(v, g);
+  return make_range(In_edge_iterator<G>(h, g), In_edge_iterator<G>(h, g, 1));
+}
+
+template <class G>
+Iterator_range<Vertex_around_target_iterator<G>>
+adjacent_vertices_of(typename boost::graph_traits<G>::vertex_descriptor v, const G& g)
+{
+  const auto h = halfedge(v, g);
+  using I = Vertex_around_target_iterator<G>;
+  return make_range(I(h, g), I(h, g, 1));
+}
+
+} // namespace ITDS_2_internal
+/// \endcond
+
+/// \addtogroup PkgIndexedTriangulation2TDSGraph
+/// @{
+
+/// The halfedge from `u` to `v`, and whether it exists.
+/// \pre `dimension(tds) == 2`
+inline std::pair<ITDS_2::Halfedge_index, bool>
+halfedge(ITDS_2::Vertex_index u, ITDS_2::Vertex_index v, const ITDS_2& tds)
+{ return ITDS_2_internal::halfedge_between(u, v, tds); }
+
+/// The edge between `u` and `v`, made from the halfedge from `u` to `v`, and whether it exists.
+/// \pre `dimension(tds) == 2`
+inline std::pair<ITDS_2::Edge_index, bool>
+edge(ITDS_2::Vertex_index u, ITDS_2::Vertex_index v, const ITDS_2& tds)
+{
+  const auto [h, found] = halfedge(u, v, tds);
+  return { found ? edge(h, tds) : ITDS_2::Edge_index(), found };
+}
+
+/// The number of edges incident to `v`.
+/// \pre `dimension(tds) == 2`
+inline ITDS_2::size_type degree(ITDS_2::Vertex_index v, const ITDS_2& tds)
+{ return ITDS_2_internal::vertex_degree(v, tds); }
+/// Same as `degree(v, tds)`.
+inline ITDS_2::size_type out_degree(ITDS_2::Vertex_index v, const ITDS_2& tds) { return degree(v, tds); }
+/// Same as `degree(v, tds)`.
+inline ITDS_2::size_type in_degree(ITDS_2::Vertex_index v, const ITDS_2& tds)  { return degree(v, tds); }
+
+/// The edges incident to `v`, with `v` as source.
+/// \pre `dimension(tds) == 2`
+inline Iterator_range<Out_edge_iterator<ITDS_2>> out_edges(ITDS_2::Vertex_index v, const ITDS_2& tds)
+{ return ITDS_2_internal::out_edges_of(v, tds); }
+
+/// The edges incident to `v`, with `v` as target.
+/// \pre `dimension(tds) == 2`
+inline Iterator_range<In_edge_iterator<ITDS_2>> in_edges(ITDS_2::Vertex_index v, const ITDS_2& tds)
+{ return ITDS_2_internal::in_edges_of(v, tds); }
+
+/// The vertices adjacent to `v`.
+/// \pre `dimension(tds) == 2`
+inline Iterator_range<Vertex_around_target_iterator<ITDS_2>>
+adjacent_vertices(ITDS_2::Vertex_index v, const ITDS_2& tds)
+{ return ITDS_2_internal::adjacent_vertices_of(v, tds); }
+/// @}
+
+/// \cond SKIP_IN_MANUAL
+namespace ITDS_2_internal {
+
+// The index of a descriptor, as a readable property map: the vertex, face and
+// halfedge indices, and the edge index (the smaller index of its halfedges).
+template <class Key>
+struct Index_property_map
+{
+  using key_type   = Key;
+  using value_type = std::uint32_t;
+  using reference  = std::uint32_t;
+  using category   = boost::readable_property_map_tag;
+
+  friend value_type get(Index_property_map, Key k) { return k.idx(); }
+};
+
+template <class Tag, class G> struct Index_tag_key;
+template <class G> struct Index_tag_key<boost::vertex_index_t, G>   { using type = typename boost::graph_traits<G>::vertex_descriptor; };
+template <class G> struct Index_tag_key<boost::halfedge_index_t, G> { using type = typename boost::graph_traits<G>::halfedge_descriptor; };
+template <class G> struct Index_tag_key<boost::edge_index_t, G>     { using type = typename boost::graph_traits<G>::edge_descriptor; };
+template <class G> struct Index_tag_key<boost::face_index_t, G>     { using type = typename boost::graph_traits<G>::face_descriptor; };
+
+template <class Tag> struct Is_index_tag : std::false_type {};
+template <> struct Is_index_tag<boost::vertex_index_t>   : std::true_type {};
+template <> struct Is_index_tag<boost::halfedge_index_t> : std::true_type {};
+template <> struct Is_index_tag<boost::edge_index_t>     : std::true_type {};
+template <> struct Is_index_tag<boost::face_index_t>     : std::true_type {};
+
+} // namespace ITDS_2_internal
+/// \endcond
+
+} // namespace CGAL
+
+/// \cond SKIP_IN_MANUAL
+namespace boost {
+
+template <class Tag>
+struct property_map<CGAL::Indexed_triangulation_data_structure_2, Tag,
+                    std::enable_if_t<CGAL::ITDS_2_internal::Is_index_tag<Tag>::value>>
+{
+  using type = CGAL::ITDS_2_internal::Index_property_map<
+    typename CGAL::ITDS_2_internal::Index_tag_key<Tag, CGAL::Indexed_triangulation_data_structure_2>::type>;
+  using const_type = type;
+};
+
+template <class Tag>
+struct property_map<const CGAL::Indexed_triangulation_data_structure_2, Tag,
+                    std::enable_if_t<CGAL::ITDS_2_internal::Is_index_tag<Tag>::value>>
+  : property_map<CGAL::Indexed_triangulation_data_structure_2, Tag> {};
+
+} // namespace boost
+/// \endcond
+
+namespace CGAL {
+
+/// \cond SKIP_IN_MANUAL
+template <> struct graph_has_property<Indexed_triangulation_data_structure_2, boost::vertex_index_t>   : Tag_true {};
+template <> struct graph_has_property<Indexed_triangulation_data_structure_2, boost::halfedge_index_t> : Tag_true {};
+template <> struct graph_has_property<Indexed_triangulation_data_structure_2, boost::edge_index_t>     : Tag_true {};
+template <> struct graph_has_property<Indexed_triangulation_data_structure_2, boost::face_index_t>     : Tag_true {};
+/// \endcond
+
+/// \addtogroup PkgIndexedTriangulation2TDSGraph
+/// @{
+
+/// The index property maps, for the tags `boost::vertex_index`,
+/// `boost::halfedge_index`, `boost::edge_index` and `boost::face_index`: the
+/// index of a descriptor, smaller than `num_vertices()`, `num_halfedges()`,
+/// `num_edges()` and `num_faces()`. The index of an edge is the smaller index
+/// of its two halfedges.
+template <class Tag, std::enable_if_t<ITDS_2_internal::Is_index_tag<Tag>::value, int> = 0>
+typename boost::property_map<ITDS_2, Tag>::const_type get(Tag, const ITDS_2&) { return {}; }
+
+/// \cond SKIP_IN_MANUAL
+template <class Tag, std::enable_if_t<ITDS_2_internal::Is_index_tag<Tag>::value, int> = 0>
+std::uint32_t get(Tag, const ITDS_2&, typename ITDS_2_internal::Index_tag_key<Tag, ITDS_2>::type k)
+{ return k.idx(); }
+/// \endcond
 /// @}
 
 /*!
@@ -1304,7 +1686,7 @@ inline bool is_valid(const ITDS_2& tds, bool verbose = false, int euler_characte
 
   const int dim = tds.dimension();
   std::size_t nv = 0;
-  const std::size_t nf = num_faces(tds);
+  const std::size_t nf = tds.number_of_faces();
 
   for(auto v : vertices(tds)) {
     const auto f = tds.face(v);
@@ -1366,7 +1748,7 @@ inline bool is_valid(const ITDS_2& tds, bool verbose = false, int euler_characte
 
   // Euler relation v - e + f = chi with 2e = 3f, i.e. f = 2v - 2 chi
   if(long(nf) != 2 * long(nv) - 2 * euler_characteristic)
-    return fail("Euler relation not satisfied, #faces =", num_faces(tds));
+    return fail("Euler relation not satisfied, #faces =", tds.number_of_faces());
 
   return true;
 }
@@ -1385,6 +1767,18 @@ template <>
 struct hash<CGAL::ITDS_2_internal::Face_index>
 {
   std::size_t operator()(const CGAL::ITDS_2_internal::Face_index& f) const { return hash_value(f); }
+};
+
+template <>
+struct hash<CGAL::ITDS_2_internal::Halfedge_index>
+{
+  std::size_t operator()(const CGAL::ITDS_2_internal::Halfedge_index& h) const { return hash_value(h); }
+};
+
+template <>
+struct hash<CGAL::ITDS_2_internal::Edge_index>
+{
+  std::size_t operator()(const CGAL::ITDS_2_internal::Edge_index& e) const { return hash_value(e); }
 };
 
 } // namespace std

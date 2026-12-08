@@ -48,8 +48,8 @@ Requires `GT` to be a model of `IndexedRegularTriangulationTraits_2`.
 template <class TDS = Indexed_triangulation_data_structure_2>
 class Regular_triangulation_variant : public Triangulation_variant_base
 {
-  using V = typename TDS_2_traits<TDS>::vertex_descriptor;
-  using F = typename TDS_2_traits<TDS>::face_descriptor;
+  using V = typename boost::graph_traits<TDS>::vertex_descriptor;
+  using F = typename boost::graph_traits<TDS>::face_descriptor;
 
 public:
   /// The vertices store weighted points.
@@ -434,16 +434,16 @@ auto hidden_vertices(const Indexed_triangulation_2<GT, TDS, Regular_triangulatio
 
 /// The hidden vertices whose points are in the face `f`.
 template <class GT, class TDS, class Space>
-std::vector<typename TDS_2_traits<TDS>::vertex_descriptor>
-hidden_vertices(typename TDS_2_traits<TDS>::face_descriptor f,
+std::vector<typename boost::graph_traits<TDS>::vertex_descriptor>
+hidden_vertices(typename boost::graph_traits<TDS>::face_descriptor f,
                 const Indexed_triangulation_2<GT, TDS, Regular_triangulation_variant<TDS>, Space>& tr)
 { return tr.variant().hidden_in(f); }
 
 /// The face in whose list the hidden vertex `v` is.
 /// \pre `is_hidden(v, tr)`
 template <class GT, class TDS, class Space>
-typename TDS_2_traits<TDS>::face_descriptor
-hiding_face(typename TDS_2_traits<TDS>::vertex_descriptor v,
+typename boost::graph_traits<TDS>::face_descriptor
+hiding_face(typename boost::graph_traits<TDS>::vertex_descriptor v,
             const Indexed_triangulation_2<GT, TDS, Regular_triangulation_variant<TDS>, Space>& tr)
 { return tr.variant().hiding_face(v); }
 /// @}

@@ -86,8 +86,8 @@ public:
   /// The offset type.
   using Offset = Torus_offset;
   /// \cond SKIP_IN_MANUAL
-  using F = typename TDS_2_traits<TDS>::face_descriptor;
-  using V = typename TDS_2_traits<TDS>::vertex_descriptor;
+  using F = typename boost::graph_traits<TDS>::face_descriptor;
+  using V = typename boost::graph_traits<TDS>::vertex_descriptor;
   using Offsets = std::array<Offset, 3>;
   using Offset_map = typename TDS::template Property_map<F, Offsets>;
   /// \endcond
@@ -119,7 +119,7 @@ public:
   {
     using Point = typename Tr::Point;
     auto& tds = tr.tds();
-    CGAL_precondition(num_vertices(tds) == 0);
+    CGAL_precondition(tds.number_of_vertices() == 0);
     attach(tr);
 
     std::vector<V> grid(std::size_t(k_) * k_);
@@ -169,14 +169,14 @@ public:
   template <class Tr> bool is_infinite_face(F, const Tr&) const { return false; }
 
   template <class Tr>
-  Iterator_range<typename Tr::vertex_iterator> finite_vertex_range(const Tr& tr) const
+  Iterator_range<typename Tr::All_vertices_iterator> finite_vertex_range(const Tr& tr) const
   { return vertices(tr.tds()); }
 
   template <class Tr>
-  std::size_t count_finite_vertices(const Tr& tr) const { return num_vertices(tr.tds()); }
+  std::size_t count_finite_vertices(const Tr& tr) const { return tr.tds().number_of_vertices(); }
 
   template <class Tr>
-  std::size_t count_finite_faces(const Tr& tr) const { return num_faces(tr.tds()); }
+  std::size_t count_finite_faces(const Tr& tr) const { return tr.tds().number_of_faces(); }
 
   // --- frames -----------------------------------------------------------------
 

@@ -245,11 +245,8 @@ public:
       const auto e = find_any_edge(nodes_[c.node].v, nodes_[nodes_[c.node].next].v, tr);
       if(!e || !is_constrained(e->first, e->second, tr)) return fail("subconstraint which is not a constrained edge");
     }
-    for(auto [f, i] : constrained_edges(tr)) {
-      const int d = dimension(tr);
-      const V a = vertex(f, d == 1 ? 0 : ccw(i), tr), b = vertex(f, d == 1 ? 1 : cw(i), tr);
-      if(contexts_.count(key(a, b)) == 0) return fail("constrained edge without constraint");
-    }
+    for(auto e : constrained_edges(tr))
+      if(contexts_.count(key(source(e, tr), target(e, tr))) == 0) return fail("constrained edge without constraint");
     return true;
   }
 
@@ -259,7 +256,7 @@ public:
   {
     if(dimension(tr) == 2) return ITR_internal::find_edge(a, b, tr);
     if(dimension(tr) == 1)
-      for(F f : faces(tr)) if(has_vertex(f, a, tr) && has_vertex(f, b, tr)) return std::make_pair(f, 2);
+      for(F f : faces(tr.tds())) if(has_vertex(f, a, tr) && has_vertex(f, b, tr)) return std::make_pair(f, 2);
     return std::nullopt;
   }
   /// \endcond
@@ -296,13 +293,13 @@ The constraint is split at the vertices on it and, depending on the
 intersection tag, at its intersections with other constraints.
 */
 CGAL_ITR_PLUS Constraint_id
-insert_constraint(typename TDS_2_traits<TDS>::vertex_descriptor va,
-                  typename TDS_2_traits<TDS>::vertex_descriptor vb, CGAL_TR_PLUS& tr)
+insert_constraint(typename boost::graph_traits<TDS>::vertex_descriptor va,
+                  typename boost::graph_traits<TDS>::vertex_descriptor vb, CGAL_TR_PLUS& tr)
 {
   auto& h = tr.variant();
   const Constraint_id cid = h.new_constraint();
   h.append(cid, va);
-  std::vector<typename TDS_2_traits<TDS>::vertex_descriptor> chain;
+  std::vector<typename boost::graph_traits<TDS>::vertex_descriptor> chain;
   ICT_internal::insert_segment(va, vb, tr, chain);
   for(auto w : chain) h.append(cid, w);
   return cid;
@@ -327,7 +324,7 @@ template <class PointIterator, class GT, class TDS, class Base, class Space>
 Constraint_id insert_polyline_constraint(PointIterator first, PointIterator last, CGAL_TR_PLUS& tr,
                                          bool closed = false)
 {
-  using V = typename TDS_2_traits<TDS>::vertex_descriptor;
+  using V = typename boost::graph_traits<TDS>::vertex_descriptor;
   auto& h = tr.variant();
   const Constraint_id cid = h.new_constraint();
   if(first == last) return cid;
@@ -378,26 +375,26 @@ CGAL_ITR_PLUS std::size_t number_of_constraints(const CGAL_TR_PLUS& tr)
 
 /// The vertices of the constraint `cid`, in order: its input points, the
 /// vertices lying on it, and its intersections with other constraints.
-CGAL_ITR_PLUS std::vector<typename TDS_2_traits<TDS>::vertex_descriptor>
+CGAL_ITR_PLUS std::vector<typename boost::graph_traits<TDS>::vertex_descriptor>
 vertices_in_constraint(Constraint_id cid, const CGAL_TR_PLUS& tr)
 { return tr.variant().vertices(cid); }
 
 /// The constraints going through the subconstraint `(va, vb)`, with
 /// multiplicity (a closed or self-overlapping constraint may go through it several times).
 CGAL_ITR_PLUS std::vector<Constraint_id>
-enclosing_constraints(typename TDS_2_traits<TDS>::vertex_descriptor va,
-                      typename TDS_2_traits<TDS>::vertex_descriptor vb, const CGAL_TR_PLUS& tr)
+enclosing_constraints(typename boost::graph_traits<TDS>::vertex_descriptor va,
+                      typename boost::graph_traits<TDS>::vertex_descriptor vb, const CGAL_TR_PLUS& tr)
 { return tr.variant().enclosing(va, vb); }
 
 /// The number of constraints going through the subconstraint `(va, vb)`.
 CGAL_ITR_PLUS std::size_t
-number_of_enclosing_constraints(typename TDS_2_traits<TDS>::vertex_descriptor va,
-                                typename TDS_2_traits<TDS>::vertex_descriptor vb, const CGAL_TR_PLUS& tr)
+number_of_enclosing_constraints(typename boost::graph_traits<TDS>::vertex_descriptor va,
+                                typename boost::graph_traits<TDS>::vertex_descriptor vb, const CGAL_TR_PLUS& tr)
 { return tr.variant().enclosing(va, vb).size(); }
 
 /// The subconstraints, each one once, as pairs of vertices.
-CGAL_ITR_PLUS std::vector<std::pair<typename TDS_2_traits<TDS>::vertex_descriptor,
-                                    typename TDS_2_traits<TDS>::vertex_descriptor>>
+CGAL_ITR_PLUS std::vector<std::pair<typename boost::graph_traits<TDS>::vertex_descriptor,
+                                    typename boost::graph_traits<TDS>::vertex_descriptor>>
 subconstraints(const CGAL_TR_PLUS& tr)
 { return tr.variant().subconstraints(); }
 /// @}

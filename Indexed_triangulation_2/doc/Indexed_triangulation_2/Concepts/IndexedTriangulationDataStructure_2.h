@@ -7,9 +7,12 @@ descriptors (indices), their incidences are given by free functions, and data
 is attached to them with property maps.
 
 Besides the member functions listed here, a model provides the free functions
-of \ref PkgIndexedTriangulation2TDSFunctions and of
+of \ref PkgIndexedTriangulation2TDSFunctions, of
+\ref PkgIndexedTriangulation2TDSGraph and of
 \ref PkgIndexedTriangulation2TDSOperations, found by argument-dependent lookup,
-and the types of `CGAL::TDS_2_traits`.
+and a specialization of `boost::graph_traits`: it is a model of `FaceListGraph`,
+`HalfedgeListGraph`, `EdgeListGraph`, `VertexListGraph`, `IncidenceGraph` and
+`AdjacencyGraph`.
 
 \cgalHasModelsBegin
 \cgalHasModels{CGAL::Indexed_triangulation_data_structure_2}
@@ -27,6 +30,11 @@ public:
   typedef unspecified_type Vertex_index;
   /// The face descriptor.
   typedef unspecified_type Face_index;
+  /// The halfedge descriptor, constructible from a face and an index in 0, 1, 2,
+  /// with the member functions `face()` and `index()`.
+  typedef unspecified_type Halfedge_index;
+  /// The edge descriptor, with the member function `halfedge()`.
+  typedef unspecified_type Edge_index;
   /// Size type.
   typedef unspecified_type size_type;
   /// The property map of a property of value type `T` attached to the

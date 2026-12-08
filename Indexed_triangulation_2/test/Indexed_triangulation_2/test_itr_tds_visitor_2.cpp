@@ -114,7 +114,7 @@ int main()
       switch(rng() % 4) {
       case 3: {
         // remove a vertex of degree 3, if any (keep at least the tetrahedron)
-        if(num_vertices(tds) <= 4) break;
+        if(tds.number_of_vertices() <= 4) break;
         for(V x : vertices(tds))
           if(degree(x, tds) == 3) {
             // its removal must keep a simplicial complex: the merged face's vertices are distinct
@@ -129,7 +129,7 @@ int main()
         // flip only if it keeps a simplicial complex
         const V a = vertex(f, i, tds), b = mirror_vertex(f, i, tds);
         bool adjacent = false;
-        for(V w : vertices_around_vertex(a, tds)) adjacent |= (w == b);
+        for(V w : CGAL::vertices_around_target(a, tds)) adjacent |= (w == b);
         if(!adjacent && degree(vertex(f, ccw(i), tds), tds) > 3 && degree(vertex(f, cw(i), tds), tds) > 3)
           flip(f, i, tds, vis);
       }

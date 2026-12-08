@@ -23,7 +23,7 @@ int main()
     insert(Point((rng() % 1024) / 1024., (rng() % 1024) / 1024.), pdt);
 
   // A triangulation of the torus has twice as many faces as vertices.
-  std::cout << num_vertices(pdt) << " vertices, " << num_faces(pdt) << " faces" << std::endl;
+  std::cout << number_of_finite_vertices(pdt) << " vertices, " << number_of_finite_faces(pdt) << " faces" << std::endl;
 
   // The points of a face are given in the frame of the face: across the border
   // of the domain, some of them are translated by the period.

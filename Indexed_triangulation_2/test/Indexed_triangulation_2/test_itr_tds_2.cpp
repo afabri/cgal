@@ -5,23 +5,17 @@
 
 using CGAL::ccw; using CGAL::cw;
 using TDS = CGAL::Indexed_triangulation_data_structure_2;
-using Traits = CGAL::TDS_2_traits<TDS>;
+using Traits = boost::graph_traits<TDS>;
 using vertex_descriptor = Traits::vertex_descriptor;
 using face_descriptor = Traits::face_descriptor;
 
-// generic code written only against the traits + free functions
-template <class T>
-std::size_t sum_degrees(const T& tds) {
-  std::size_t s = 0;
-  for(typename CGAL::TDS_2_traits<T>::vertex_descriptor v : vertices(tds)) s += degree(v, tds);
-  return s;
-}
+using test_itr::sum_of_degrees;
 
 int main() {
   TDS tds;
   face_descriptor f0 = create_tetrahedron(tds);
   CHECK(is_valid(tds, true));
-  CHECK(num_vertices(tds) == 4 && num_faces(tds) == 4);
+  CHECK(tds.number_of_vertices() == 4 && tds.number_of_faces() == 4);
 
   auto [pt, created] = tds.add_property_map<vertex_descriptor, double>("v:x", 1.5);
   CHECK(created);
@@ -33,7 +27,7 @@ int main() {
   CHECK(degree(v, tds) == 3);
   for(int k = 0; k < 20; ++k) insert_in_face(*faces(tds).begin(), tds);
   CHECK(is_valid(tds, true));
-  CHECK(sum_degrees(tds) == 3 * num_faces(tds));
+  CHECK(sum_of_degrees(tds) == 3 * tds.number_of_faces());
 
   // flip all flippable edges once
   int flips = 0;
@@ -41,7 +35,7 @@ int main() {
     for(int i = 0; i < 3; ++i) {
       vertex_descriptor a = vertex(f, i, tds), b = mirror_vertex(f, i, tds);
       bool exists = false;
-      for(vertex_descriptor w : vertices_around_vertex(a, tds)) if(w == b) exists = true;
+      for(vertex_descriptor w : CGAL::vertices_around_target(a, tds)) if(w == b) exists = true;
       if(!exists && degree(vertex(f, cw(i), tds), tds) > 3 && degree(vertex(f, ccw(i), tds), tds) > 3) {
         flip(f, i, tds); ++flips; CHECK(is_valid(tds, true));
       }
@@ -59,7 +53,7 @@ int main() {
   vertex_descriptor r = insert_in_face(*faces(copy).begin(), copy);
   if(degree(r, copy) == 3) {
     std::vector<face_descriptor> fs;
-    for(auto f : faces_around_vertex(r, copy)) fs.push_back(f);
+    for(auto f : CGAL::faces_around_target(halfedge(r, copy), copy)) fs.push_back(f);
     face_descriptor f = fs[0];
     int i = index(f, r, copy);
     face_descriptor g = neighbor(f, ccw(i), copy), h = neighbor(f, cw(i), copy);
@@ -80,9 +74,10 @@ int main() {
     for(int k = 0; k < 3; ++k) set_face(vertex(f, k, copy), f, copy);
     remove_face(g, copy); remove_face(h, copy); remove_vertex(r, copy);
     CHECK(is_valid(copy, true));
-    std::size_t nv = num_vertices(copy), nf = num_faces(copy);
+    std::size_t nv = copy.number_of_vertices(), nf = copy.number_of_faces();
     copy.collect_garbage();
-    CHECK(!copy.has_garbage() && num_vertices(copy) == nv && num_faces(copy) == nf);
+    CHECK(!copy.has_garbage() && copy.number_of_vertices() == nv && copy.number_of_faces() == nf);
+    CHECK(num_vertices(copy) == nv && num_faces(copy) == nf);  // no gaps after collecting the garbage
     CHECK(is_valid(copy, true));
     // recycled slots after re-insertion
     insert_in_face(*faces(copy).begin(), copy);
@@ -101,10 +96,10 @@ int main() {
   // move keeps maps valid
   TDS moved = std::move(tds);
   CHECK(is_valid(moved) && get(pt, v) == 42.);
-  CHECK(num_vertices(tds) == 0);
+  CHECK(tds.number_of_vertices() == 0);
 
   std::unordered_set<vertex_descriptor> s(vertices(moved).begin(), vertices(moved).end());
-  CHECK(s.size() == num_vertices(moved));
+  CHECK(s.size() == moved.number_of_vertices());
   CHECK(Traits::null_vertex() == TDS::null_vertex());
-  std::cout << "V=" << num_vertices(moved) << " F=" << num_faces(moved) << "\nall tests passed\n";
+  std::cout << "V=" << moved.number_of_vertices() << " F=" << moved.number_of_faces() << "\nall tests passed\n";
 }

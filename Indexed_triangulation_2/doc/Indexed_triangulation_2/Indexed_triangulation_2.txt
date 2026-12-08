@@ -31,8 +31,10 @@ Five ideas shape it:
 - **Free functions.** The classes hold state and have few member functions.
   Navigation, point location, insertion, constraints and validity checks are
   free functions, found by argument-dependent lookup, like the BGL API of
-  `Surface_mesh`. The traits class `TDS_2_traits` plays the role of
-  `boost::graph_traits`.
+  `Surface_mesh`. The data structure and the triangulations are models of the
+  graph concepts of the \ref PkgBGL "CGAL BGL package", with
+  `boost::graph_traits` specializations, as `Triangulation_data_structure_2`
+  and `Triangulation_2` are.
 - **Two orthogonal policies.** A triangulation combines a *space*, everything
   that depends on the domain (the plane with its infinite vertex, the flat
   torus), with a *variant*, everything that depends on the kind of
@@ -94,16 +96,44 @@ A property map is a handle on its array: it stays valid as long as the
 property is not removed and the data structure is not destroyed, and moving
 or swapping the data structure keeps it valid.
 
-\subsection ITR2_TDS_Functions Free Functions and Traits
+\subsection ITR2_TDS_Functions Free Functions and the Graph View
 
 The member functions are low level: element creation and removal, the
 dimension, incidences, ranges and property maps. The API is a set of free
-functions: `vertex(f, i, tds)`, `neighbor(f, i, tds)`, `face(v, tds)`,
-`index()`, `mirror_index()`, `mirror_vertex()`, `faces_around_vertex()`,
-`vertices_around_vertex()`, `degree()`, and so on. Generic code written against
-`TDS_2_traits` and these functions runs on the data structure as well as on
-the triangulations of this package, which provide the nested types read by
-the primary template of `TDS_2_traits`.
+functions, in two layers.
+
+The face layer is the one triangulation algorithms are written with:
+`vertex(f, i, tds)`, `neighbor(f, i, tds)`, `face(v, tds)`, `index()`,
+`mirror_index()` and `mirror_vertex()`.
+
+The graph layer makes the data structure a model of the graph concepts of the
+\ref PkgBGL "CGAL BGL package" (`FaceListGraph`, `HalfedgeListGraph`,
+`EdgeListGraph`, `VertexListGraph`, `IncidenceGraph`, `AdjacencyGraph`). In
+dimension 2 the data structure is a closed surface, the infinite vertex and
+the infinite faces included, as for `Triangulation_data_structure_2`. A
+halfedge descriptor is the halfedge of a face `f` opposite to its vertex `i`,
+constructed as `Halfedge_index(f, i)`, encoded as `3 * f + i`, and going from
+`vertex(f, ccw(i))` to `vertex(f, cw(i))`; `h.face()` and `h.index()` give
+the two layers' views of it. An edge descriptor holds one of the two halfedges
+of its edge, and compares equal to the edge descriptor holding the other one.
+
+The package only provides the functions of the concepts: `source()`,
+`target()`, `next()`, `prev()`, `opposite()`, `edge()`, `halfedge()`,
+`face()`, the ranges and their sizes, and the incidence functions, which are
+written once for all graphs of the package. Circulation around a vertex or a
+face, `halfedges_around_target()`, `faces_around_target()`,
+`vertices_around_target()`, and the other higher-level functions, are the ones
+of the BGL package. Finding the edge between two vertices is the BGL function
+`edge(u, v, g)`, or `halfedge(u, v, g)` for the halfedge from `u` to `v`.
+
+As in the BGL, `num_vertices()`, `num_halfedges()`, `num_edges()` and
+`num_faces()` are upper bounds of the indices, not numbers of elements: the
+removed elements leave gaps, as in a `Surface_mesh`. The index property maps
+(`boost::vertex_index`, `boost::halfedge_index`, `boost::edge_index`,
+`boost::face_index`) return the indices themselves. The index of an edge is
+the smaller index of its two halfedges, so `num_edges()` is
+`num_halfedges()`, twice the number of edges. The numbers of elements are
+`tds.number_of_vertices()` and `tds.number_of_faces()`.
 
 \subsection ITR2_TDS_Removal Removal, Garbage, and Isolated Vertices
 
@@ -187,6 +217,33 @@ Infinite faces have no such property, since flips move them anywhere in the
 face array: `Finite_faces_iterator` is a filter iterator, whose test compares
 the three vertex indices with 0. In dimension 2, `number_of_finite_faces()`
 is the number of faces minus the degree of the infinite vertex.
+
+\subsection ITR2_Triangulation_Graph The Graph View of a Triangulation
+
+A triangulation is a model of the same graph concepts. As for `Triangulation_2`
+and its derived classes, constrained ones included, the graph is the finite
+part of the triangulation: `vertices(tr)` are the finite vertices which are
+not hidden, `faces(tr)` the finite faces, `edges(tr)` and `halfedges(tr)` the
+edges and halfedges whose two vertices are finite. In the plane the graph has
+a border: a halfedge in an infinite face whose two vertices are finite is a
+border halfedge, its face is the null face, and `next()` and `prev()` follow
+the border. A periodic triangulation is a closed surface. In dimension 1 the
+graph has vertices and edges only. `all_vertices(tr)` and `all_faces(tr)`
+are the elements of the data structure, the infinite ones included.
+
+The upper bounds `num_vertices(tr)`, ... and the index property maps are the
+ones of the data structure: in the graph view of a triangulation, the
+infinite elements and the hidden vertices are further gaps. The numbers of
+elements of the graph are `number_of_finite_vertices(tr)` and
+`number_of_finite_faces(tr)`.
+
+The halfedge and edge descriptors are the ones of the data structure, so going
+from the graph layer to the face layer is `h.face()` and `h.index()`. The
+points are the property `get(vertex_point, tr)`. For the constrained
+variants, `is_constrained(e, tr)` tells whether an edge is constrained, and
+`constrained_edge_map(tr)` is the same information as a property map, for the
+`edge_is_constrained_map` named parameter of the BGL and Polygon Mesh
+Processing functions.
 
 \subsection ITR2_Triangulation_Frames Points in Faces
 

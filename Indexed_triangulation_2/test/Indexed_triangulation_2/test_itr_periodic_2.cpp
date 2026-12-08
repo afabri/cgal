@@ -24,13 +24,13 @@ template <class T>
 void brute_force_checks(const T& tr, const std::vector<Point>& pts, bool delaunay)
 {
   CHECK(is_valid(tr, true));
-  CHECK(num_faces(tr) == 2 * num_vertices(tr));                 // torus
-  CHECK(CGAL::number_of_finite_vertices(tr) == num_vertices(tr)); // nothing infinite
-  CHECK(sum_of_degrees(tr) == 3 * std::size_t(num_faces(tr)));
+  CHECK(CGAL::number_of_finite_faces(tr) == 2 * CGAL::number_of_finite_vertices(tr)); // torus
+  CHECK(CGAL::number_of_finite_vertices(tr) == tr.tds().number_of_vertices());       // nothing infinite
+  CHECK(sum_of_degrees(tr) == 3 * CGAL::number_of_finite_faces(tr));
 
   std::set<Point> distinct;
   for(auto v : vertices(tr)) distinct.insert(point(v, tr));
-  CHECK(distinct.size() == num_vertices(tr));                     // no duplicate vertex
+  CHECK(distinct.size() == CGAL::number_of_finite_vertices(tr));                     // no duplicate vertex
   for(const Point& p : pts) CHECK(distinct.count(p) == 1);
   for(const Point& p : pts) CHECK(locate(p, tr).type == CGAL::Locate_type::VERTEX);
 
@@ -105,11 +105,11 @@ int main()
 
     PDTr moved = std::move(copy);
     CHECK(is_valid(moved, true) && is_delaunay(moved, true));
-    CHECK(is_valid(copy, true) && num_vertices(copy) == 16);  // moved-from: dummy grid
+    CHECK(is_valid(copy, true) && CGAL::number_of_finite_vertices(copy) == 16);  // moved-from: dummy grid
 
     moved.clear();
-    CHECK(is_valid(moved, true) && num_vertices(moved) == 16);
-    std::cout << "V=" << num_vertices(tr) << " F=" << num_faces(tr) << " large run ok\n";
+    CHECK(is_valid(moved, true) && CGAL::number_of_finite_vertices(moved) == 16);
+    std::cout << "V=" << CGAL::number_of_finite_vertices(tr) << " F=" << CGAL::number_of_finite_faces(tr) << " large run ok\n";
   }
 
   std::cout << "all tests passed\n";

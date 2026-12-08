@@ -31,15 +31,18 @@ void check_constrained(const T& tr, const std::vector<Seg<P>>& segs, bool delaun
       return CGAL::compare_distance_to_point(s.first, point(a, tr), point(b, tr)) == CGAL::SMALLER; });
     for(std::size_t i = 0; i + 1 < on.size(); ++i) {
       bool found = false;
-      for(auto [f, j] : incident_constrained_edges(on[i], tr))
-        found |= (d == 1) ? has_vertex(f, on[i + 1], tr)
-                          : (vertex(f, CGAL::ccw(j), tr) == on[i + 1] || vertex(f, CGAL::cw(j), tr) == on[i + 1]);
+      for(auto e : incident_constrained_edges(on[i], tr))
+        found |= (source(e, tr) == on[i + 1] || target(e, tr) == on[i + 1]);
       CHECK(found);
     }
   }
 
-  for(auto [f, i] : constrained_edges(tr)) {
-    const auto a = vertex(f, d == 1 ? 0 : CGAL::ccw(i), tr), b = vertex(f, d == 1 ? 1 : CGAL::cw(i), tr);
+  std::size_t n_constrained = 0;
+  for(auto e : edges(tr)) n_constrained += is_constrained(e, tr) ? 1 : 0;
+  CHECK(n_constrained == constrained_edges(tr).size());
+  for(auto e : constrained_edges(tr)) {
+    CHECK(get(constrained_edge_map(tr), e));
+    const auto a = source(e, tr), b = target(e, tr);
     bool covered = false;
     for(const Seg<P>& s : segs)
       covered |= on_segment(s.first, s.second, point(a, tr)) && on_segment(s.first, s.second, point(b, tr));

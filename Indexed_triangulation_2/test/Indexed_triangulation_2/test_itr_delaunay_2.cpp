@@ -48,7 +48,7 @@ void run(std::vector<Point> pts, bool delaunay, bool check_each_step)
     if(check_each_step) brute_force_checks(tr, inserted, delaunay);
   }
   brute_force_checks(tr, pts, delaunay);
-  if(dimension(tr) == 2) CHECK(sum_of_degrees(tr) == 3 * std::size_t(num_faces(tr)));
+  if(dimension(tr) == 2) CHECK(sum_of_degrees(tr) == 2 * std::size_t(std::distance(edges(tr).begin(), edges(tr).end())));
 }
 
 int main()
@@ -60,12 +60,12 @@ int main()
     DTr tr;
     CHECK(dimension(tr) == -1 && is_valid(tr, true));
     insert(Point{ 0, 0 }, tr);  CHECK(dimension(tr) == 0 && is_valid(tr, true));
-    insert(Point{ 0, 0 }, tr);  CHECK(num_vertices(tr) == 2);           // duplicate
+    insert(Point{ 0, 0 }, tr);  CHECK(number_of_finite_vertices(tr) == 1);  // duplicate
     insert(Point{ 4, 4 }, tr);  CHECK(dimension(tr) == 1 && is_valid(tr, true));
     insert(Point{ 2, 2 }, tr);  CHECK(is_valid(tr, true));                // on edge
     insert(Point{ -3, -3 }, tr); CHECK(is_valid(tr, true));               // beyond one end
     insert(Point{ 9, 9 }, tr);  CHECK(is_valid(tr, true));                // beyond the other
-    insert(Point{ 4, 4 }, tr);  CHECK(num_vertices(tr) == 6);
+    insert(Point{ 4, 4 }, tr);  CHECK(number_of_finite_vertices(tr) == 5);
     insert(Point{ 0, 5 }, tr);  CHECK(dimension(tr) == 2 && is_valid(tr, true) && is_delaunay(tr, true));
     insert(Point{ 5, 0 }, tr);  CHECK(is_valid(tr, true) && is_delaunay(tr, true));
     std::cout << "dimension transitions ok\n";
@@ -114,7 +114,7 @@ int main()
     CHECK(added == CGAL::number_of_finite_vertices(tr));
     CHECK(is_valid(tr, true) && is_delaunay(tr, true));
 
-    using V = CGAL::TDS_2_traits<DTr>::vertex_descriptor;
+    using V = boost::graph_traits<DTr>::vertex_descriptor;
     auto color = tr.tds().add_property_map<V, int>("v:color", 0).first;
     for(V v : finite_vertices(tr)) put(color, v, int(degree(v, tr)));
 
@@ -125,16 +125,16 @@ int main()
     for(V v : finite_vertices(copy)) CHECK(get(*ccolor, v) == int(degree(v, copy)));
 
     insert(Point{ 50000, 50000 }, copy);         // copy is independent
-    CHECK(num_vertices(copy) == num_vertices(tr) + 1 || num_vertices(copy) == num_vertices(tr));
+    CHECK(number_of_finite_vertices(copy) == number_of_finite_vertices(tr) + 1 || number_of_finite_vertices(copy) == number_of_finite_vertices(tr));
 
     DTr moved = std::move(copy);
     CHECK(is_valid(moved) && is_delaunay(moved));
-    CHECK(is_valid(copy) && num_vertices(copy) == 1);  // moved-from: empty triangulation
+    CHECK(is_valid(copy) && copy.tds().number_of_vertices() == 1);  // moved-from: empty triangulation
 
     moved.clear();
     CHECK(dimension(moved) == -1 && is_valid(moved, true));
     CHECK((moved.tds().property_map<V, int>("v:color").has_value()));
-    std::cout << "V=" << num_vertices(tr) << " F=" << num_faces(tr) << " large run ok\n";
+    std::cout << "V=" << number_of_finite_vertices(tr) << " F=" << number_of_finite_faces(tr) << " large run ok\n";
   }
 
   // 5. finite ranges: the vertex range is a suffix, the face range a filter
@@ -173,10 +173,10 @@ int main()
     insert(Point{ 3, 3 }, small);
     CHECK(finite_vertices(small).size() == 3 && CGAL::number_of_finite_faces(small) == 2);
 
-    // around-vertex iterators (facade) give a full ccw turn
-    for(V v : finite_vertices(tr)) {
+    // the BGL circulation around a vertex of the graph view
+    for(V v : vertices(tr)) {
       std::size_t n = 0;
-      for(V w : vertices_around_vertex(v, tr)) { CHECK(w != v); ++n; }
+      for(V w : CGAL::vertices_around_target(v, tr)) { CHECK(w != v && !is_infinite(w, tr)); ++n; }
       CHECK(n == degree(v, tr));
     }
     std::cout << "finite ranges ok\n";

@@ -57,10 +57,10 @@ int main()
   for(auto v : chain) std::cout << " (" << point(v, cdti) << ")";
   std::cout << std::endl;
 
-  // Each constrained edge once, as (face, index).
-  for(auto [f, i] : constrained_edges(cdti))
-    std::cout << "constrained edge (" << point(vertex(f, CGAL::ccw(i), cdti), cdti) << ") - ("
-              << point(vertex(f, CGAL::cw(i), cdti), cdti) << ")" << std::endl;
+  // Each constrained edge once.
+  for(auto e : constrained_edges(cdti))
+    std::cout << "constrained edge (" << point(source(e, cdti), cdti) << ") - ("
+              << point(target(e, cdti), cdti) << ")" << std::endl;
 
   // The edges which are not constrained have the empty circle property:
   // is_delaunay() checks it.

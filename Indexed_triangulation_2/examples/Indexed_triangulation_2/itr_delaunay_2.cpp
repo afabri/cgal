@@ -26,12 +26,12 @@ int main()
   std::cout << number_of_finite_vertices(dt) << " vertices, "
             << number_of_finite_faces(dt) << " finite faces" << std::endl;
 
-  // The finite vertices are all the vertices but the infinite one, which is vertex 0.
-  for(vertex_descriptor v : finite_vertices(dt)) {
+  // The triangulation is a graph of the BGL package: its finite part. The
+  // circulators of the BGL package work on it.
+  for(vertex_descriptor v : vertices(dt)) {
     std::cout << "point " << get(label, v) << " (" << point(v, dt) << ") is adjacent to";
-    for(vertex_descriptor w : vertices_around_vertex(v, dt))
-      if(is_infinite(w, dt)) std::cout << " infinity";
-      else                   std::cout << " " << get(label, w);
+    for(vertex_descriptor w : CGAL::vertices_around_target(v, dt))
+      std::cout << " " << get(label, w);
     std::cout << std::endl;
   }
 
