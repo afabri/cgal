@@ -26,7 +26,7 @@ void check_constrained(const T& tr, const std::vector<Seg<P>>& segs, bool delaun
 
   for(const Seg<P>& s : segs) {
     std::vector<typename T::vertex_descriptor> on;
-    for(auto v : finite_vertices(tr)) if(on_segment(s.first, s.second, point(v, tr))) on.push_back(v);
+    for(auto v : vertices(tr)) if(on_segment(s.first, s.second, point(v, tr))) on.push_back(v);
     std::sort(on.begin(), on.end(), [&](auto a, auto b) {
       return CGAL::compare_distance_to_point(s.first, point(a, tr), point(b, tr)) == CGAL::SMALLER; });
     for(std::size_t i = 0; i + 1 < on.size(); ++i) {
@@ -50,10 +50,10 @@ void check_constrained(const T& tr, const std::vector<Seg<P>>& segs, bool delaun
   }
 
   if(delaunay && d == 2)
-    for(auto f : finite_faces(tr)) {
+    for(auto f : faces(tr)) {
       const P& A = point(f, 0, tr); const P& B = point(f, 1, tr); const P& C = point(f, 2, tr);
       const P G = three_times_centroid(A, B, C);
-      for(auto v : finite_vertices(tr)) {
+      for(auto v : vertices(tr)) {
         if(CGAL::side_of_oriented_circle(A, B, C, point(v, tr)) != CGAL::ON_POSITIVE_SIDE) continue;
         bool blocked = false;
         for(const Seg<P>& s : segs)

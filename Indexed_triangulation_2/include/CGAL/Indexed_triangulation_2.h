@@ -444,7 +444,7 @@ public:
   {
     if(dimension(tr.tds()) == 2)
       return std::size_t(tr.tds().number_of_faces()) - degree(typename Tr::vertex_descriptor(0), tr.tds());
-    return finite_faces(tr).size();
+    return 0;
   }
 
   template <class Tr>
@@ -550,11 +550,11 @@ public:
       const auto fe = ITR_internal::any_finite_face(tr);
       const auto& a = point(vertex(fe, 0, tds), tr);
       const auto& b = point(vertex(fe, 1, tds), tr);
-      for(auto v : finite_vertices(tr))
+      for(auto v : vertices(tr))
         if(ITR_internal::orientation(tr, a, b, point(v, tr)) != COLLINEAR) return fail("1D points not collinear", v);
-      for(auto f : finite_faces(tr))
-        if(ITR_internal::equal(tr, point(vertex(f, 0, tds), tr), point(vertex(f, 1, tds), tr)))
-          return fail("degenerate edge", f);
+      for(auto e : edges(tr))
+        if(ITR_internal::equal(tr, point(source(e, tr), tr), point(target(e, tr), tr)))
+          return fail("degenerate edge", e.halfedge().face());
     }
 
     if(dimension(tds) == 2) {
@@ -695,7 +695,9 @@ public:
   /// The vertex property map of the points.
   using Point_map = typename TDS::template Property_map<vertex_descriptor, Point>;
 
-  /// Iterator over all vertices, the infinite and hidden ones included.
+  /// \cond SKIP_IN_MANUAL
+  // The iterators of the data structure, and the ones of the graph view
+  // (boost::graph_traits<Indexed_triangulation_2>::vertex_iterator, face_iterator).
   using All_vertices_iterator = typename boost::graph_traits<TDS>::vertex_iterator;
   /// Iterator over all faces, the infinite ones included.
   using All_faces_iterator    = typename boost::graph_traits<TDS>::face_iterator;
@@ -709,6 +711,7 @@ public:
                        All_vertices_iterator>;
   /// Iterator over the finite faces.
   using Finite_faces_iterator = boost::filter_iterator<ITR_internal::Is_finite_face<Self>, All_faces_iterator>;
+  /// \endcond
   /// @}
 
   /// \name Creation
@@ -994,45 +997,11 @@ CGAL_ITR_TEMPLATE decltype(auto) point(CGAL_ITR_F f, int i, const CGAL_ITR& tr)
 CGAL_ITR_TEMPLATE decltype(auto) point_across(CGAL_ITR_F f, int i, const CGAL_ITR& tr)
 { return tr.space().point_across(f, i, tr); }
 
-/// All vertices.
-CGAL_ITR_TEMPLATE Iterator_range<typename CGAL_ITR::All_vertices_iterator>
-all_vertices(const CGAL_ITR& tr)
-{ return vertices(tr.tds()); }
-
-/// The finite vertices that are not hidden.
-CGAL_ITR_TEMPLATE Iterator_range<typename CGAL_ITR::Finite_vertices_iterator>
-finite_vertices(const CGAL_ITR& tr)
-{
-  const auto r = tr.space().finite_vertex_range(tr);
-  if constexpr(Variant::has_hidden_vertices) {
-    const ITR_internal::Is_visible_vertex<CGAL_ITR> pred{ &tr };
-    return make_range(boost::make_filter_iterator(pred, r.begin(), r.end()),
-                      boost::make_filter_iterator(pred, r.end(), r.end()));
-  } else {
-    return r;
-  }
-}
-
-/// All faces.
-CGAL_ITR_TEMPLATE Iterator_range<typename CGAL_ITR::All_faces_iterator>
-all_faces(const CGAL_ITR& tr)
-{ return faces(tr.tds()); }
-
-/// The finite faces.
-CGAL_ITR_TEMPLATE Iterator_range<typename CGAL_ITR::Finite_faces_iterator>
-finite_faces(const CGAL_ITR& tr)
-{
-  const auto all = faces(tr.tds());
-  const ITR_internal::Is_finite_face<CGAL_ITR> pred{ &tr };
-  return make_range(boost::make_filter_iterator(pred, all.begin(), all.end()),
-                    boost::make_filter_iterator(pred, all.end(), all.end()));
-}
-
 /// The number of finite vertices that are not hidden.
 CGAL_ITR_TEMPLATE std::size_t number_of_finite_vertices(const CGAL_ITR& tr)
 { return tr.space().count_finite_vertices(tr); }
 
-/// The number of finite faces.
+/// The number of finite faces: 0 unless `dimension(tr) == 2`.
 CGAL_ITR_TEMPLATE std::size_t number_of_finite_faces(const CGAL_ITR& tr)
 { return tr.space().count_finite_faces(tr); }
 /// @}
@@ -1059,14 +1028,33 @@ CGAL_ITR_TEMPLATE std::size_t number_of_finite_faces(const CGAL_ITR& tr)
 /// come from the BGL package, written once for all models.
 /// @{
 
-/// The vertices of the graph: the finite vertices which are not hidden. Same as `finite_vertices(tr)`.
-CGAL_ITR_TEMPLATE auto vertices(const CGAL_ITR& tr) { return finite_vertices(tr); }
+/// The vertices of the graph: the finite vertices which are not hidden. In
+/// the plane, the infinite vertex is the vertex of index 0, so without hidden
+/// vertices this is the vertex range of the data structure without its first
+/// element, and no iteration step tests for the infinite vertex.
+CGAL_ITR_TEMPLATE
+Iterator_range<typename boost::graph_traits<CGAL_ITR>::vertex_iterator> vertices(const CGAL_ITR& tr)
+{
+  const auto r = tr.space().finite_vertex_range(tr);
+  if constexpr(Variant::has_hidden_vertices) {
+    const ITR_internal::Is_visible_vertex<CGAL_ITR> pred{ &tr };
+    return make_range(boost::make_filter_iterator(pred, r.begin(), r.end()),
+                      boost::make_filter_iterator(pred, r.end(), r.end()));
+  } else {
+    return r;
+  }
+}
 
 /// The faces of the graph: the finite faces; empty unless `dimension(tr) == 2`.
-CGAL_ITR_TEMPLATE Iterator_range<typename CGAL_ITR::Finite_faces_iterator> faces(const CGAL_ITR& tr)
+/// The faces of the data structure, the infinite ones included, are `faces(tr.tds())`.
+CGAL_ITR_TEMPLATE
+Iterator_range<typename boost::graph_traits<CGAL_ITR>::face_iterator> faces(const CGAL_ITR& tr)
 {
-  const auto r = finite_faces(tr);
-  return dimension(tr) == 2 ? r : make_range(r.end(), r.end());
+  const auto all = faces(tr.tds());
+  const ITR_internal::Is_finite_face<CGAL_ITR> pred{ &tr };
+  const auto end = boost::make_filter_iterator(pred, all.end(), all.end());
+  if(dimension(tr) != 2) return make_range(end, end);
+  return make_range(boost::make_filter_iterator(pred, all.begin(), all.end()), end);
 }
 
 /// The halfedges of the graph, the border ones included; empty unless `dimension(tr) == 2`.
@@ -1669,7 +1657,7 @@ CGAL_ITR_TEMPLATE bool is_valid(const CGAL_ITR& tr, bool verbose = false)
   if(!is_valid(tds, verbose, tr.space().euler_characteristic())) return false;
 
   if(dimension(tds) == 2)
-    for(auto f : finite_faces(tr))
+    for(auto f : faces(tr))
       if(ITR_internal::orientation(tr, point(f, 0, tr), point(f, 1, tr), point(f, 2, tr)) != LEFT_TURN) {
         if(verbose) std::cerr << "is_valid(): finite face not ccw (" << f << ")\n";
         return false;
@@ -1686,7 +1674,7 @@ for constrained variants, this is the constrained Delaunay property.
 CGAL_ITR_TEMPLATE bool is_delaunay(const CGAL_ITR& tr, bool verbose = false)
 {
   if(dimension(tr) < 2) return true;
-  for(auto f : finite_faces(tr))
+  for(auto f : faces(tr))
     for(int i = 0; i < 3; ++i) {
       if(is_infinite(neighbor(f, i, tr), tr) || is_constrained(f, i, tr)) continue;
       if(tr.geom_traits().side_of_oriented_circle_2_object()(

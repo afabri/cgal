@@ -46,7 +46,7 @@ int main()
   // Data attached to faces works the same way.
   auto area = dt.tds().add_property_map<face_descriptor, double>("f:area", 0.).first;
   double total = 0;
-  for(face_descriptor f : finite_faces(dt)) {
+  for(face_descriptor f : faces(dt)) {
     const Point& a = point(f, 0, dt);
     const Point& b = point(f, 1, dt);
     const Point& c = point(f, 2, dt);
@@ -56,10 +56,10 @@ int main()
   std::cout << "area of the convex hull: " << total << std::endl;
 
   // Removal keeps the indices of the other vertices: their labels stay valid.
-  for(vertex_descriptor v : finite_vertices(dt))
+  for(vertex_descriptor v : vertices(dt))
     if(get(label, v) == 3) { remove(v, dt); break; }
   std::cout << "after removing point 3:";
-  for(vertex_descriptor v : finite_vertices(dt)) std::cout << " " << get(label, v);
+  for(vertex_descriptor v : vertices(dt)) std::cout << " " << get(label, v);
   std::cout << std::endl;
 
   return (is_valid(dt) && is_delaunay(dt)) ? EXIT_SUCCESS : EXIT_FAILURE;

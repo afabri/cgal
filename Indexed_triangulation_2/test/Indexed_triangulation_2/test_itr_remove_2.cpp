@@ -36,7 +36,7 @@ void check_dt(const DT& dt, const std::map<DT::vertex_descriptor, Point>& alive,
   }
   CHECK(dimension(dt) == dim);
   if(dim == 2)
-    for(auto f : finite_faces(dt))
+    for(auto f : faces(dt))
       for(auto& [v, p] : alive)
         CHECK(k.side_of_oriented_circle_2_object()(point(f, 0, dt), point(f, 1, dt), point(f, 2, dt), p) != CGAL::ON_POSITIVE_SIDE);
 }
@@ -84,11 +84,11 @@ void check_rt(const RT& rt, const std::map<RT::vertex_descriptor, WPoint>& alive
   const auto power = k.power_side_of_oriented_power_circle_2_object();
   const auto bounded = k.power_side_of_bounded_power_circle_2_object();
   if(dimension(rt) == 2)
-    for(auto f : finite_faces(rt))
+    for(auto f : faces(rt))
       for(auto& [v, q] : alive)
         CHECK(power(point(f, 0, rt), point(f, 1, rt), point(f, 2, rt), q) != CGAL::ON_POSITIVE_SIDE);
   if(dimension(rt) == 1)
-    for(auto f : finite_faces(rt)) {
+    for(auto f : faces(rt)) {
       const WPoint& a = point(vertex(f, 0, rt), rt); const WPoint& b = point(vertex(f, 1, rt), rt);
       for(auto& [v, q] : alive) {
         if(test_itr::on_segment(a.point(), b.point(), q.point()))

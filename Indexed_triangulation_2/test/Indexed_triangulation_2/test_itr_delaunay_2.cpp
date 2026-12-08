@@ -31,7 +31,7 @@ void brute_force_checks(const T& tr, const std::vector<Point>& pts, bool delauna
   }
   if(!delaunay || dimension(tr) < 2) return;
   CHECK(is_delaunay(tr, true));
-  for(auto f : finite_faces(tr))                // global empty circle, brute force
+  for(auto f : faces(tr))                // global empty circle, brute force
     for(const Point& p : pts)
       CHECK(CGAL::side_of_oriented_circle(point(vertex(f, 0, tr), tr), point(vertex(f, 1, tr), tr),
                      point(vertex(f, 2, tr), tr), p) != CGAL::ON_POSITIVE_SIDE);
@@ -116,13 +116,13 @@ int main()
 
     using V = boost::graph_traits<DTr>::vertex_descriptor;
     auto color = tr.tds().add_property_map<V, int>("v:color", 0).first;
-    for(V v : finite_vertices(tr)) put(color, v, int(degree(v, tr)));
+    for(V v : vertices(tr)) put(color, v, int(degree(v, tr)));
 
     DTr copy = tr;
     CHECK(is_valid(copy) && is_delaunay(copy));
     auto ccolor = copy.tds().property_map<V, int>("v:color");
     CHECK(ccolor.has_value());
-    for(V v : finite_vertices(copy)) CHECK(get(*ccolor, v) == int(degree(v, copy)));
+    for(V v : vertices(copy)) CHECK(get(*ccolor, v) == int(degree(v, copy)));
 
     insert(Point{ 50000, 50000 }, copy);         // copy is independent
     CHECK(number_of_finite_vertices(copy) == number_of_finite_vertices(tr) + 1 || number_of_finite_vertices(copy) == number_of_finite_vertices(tr));
@@ -143,17 +143,19 @@ int main()
     for(int i = 0; i < 500; ++i) insert(Point{ int(rng() % 1000), int(rng() % 1000) }, tr);
     using V = DTr::vertex_descriptor;
     using F = DTr::face_descriptor;
-    static_assert(std::is_same_v<DTr::Finite_vertices_iterator, DTr::All_vertices_iterator>);
+    // the vertices of the graph: the vertex iterator of the data structure, no filter
+    static_assert(std::is_same_v<boost::graph_traits<DTr>::vertex_iterator,
+                                 boost::graph_traits<CGAL::Indexed_triangulation_data_structure_2>::vertex_iterator>);
 
     std::vector<V> brute_v, fast_v;
-    for(V v : all_vertices(tr)) if(!is_infinite(v, tr)) brute_v.push_back(v);
-    for(V v : finite_vertices(tr)) fast_v.push_back(v);
+    for(V v : vertices(tr.tds())) if(!is_infinite(v, tr)) brute_v.push_back(v);
+    for(V v : vertices(tr)) fast_v.push_back(v);
     CHECK(brute_v == fast_v && fast_v.size() == CGAL::number_of_finite_vertices(tr));
-    CHECK(*all_vertices(tr).begin() == tr.infinite_vertex() && tr.infinite_vertex() == V(0));
+    CHECK(*vertices(tr.tds()).begin() == tr.infinite_vertex() && tr.infinite_vertex() == V(0));
 
     std::vector<F> brute_f, fast_f;
-    for(F f : all_faces(tr)) if(!is_infinite(f, tr)) brute_f.push_back(f);
-    for(F f : finite_faces(tr)) fast_f.push_back(f);
+    for(F f : faces(tr.tds())) if(!is_infinite(f, tr)) brute_f.push_back(f);
+    for(F f : faces(tr)) fast_f.push_back(f);
     CHECK(brute_f == fast_f && fast_f.size() == CGAL::number_of_finite_faces(tr));
 
     // garbage collection keeps the infinite vertex at index 0, even with a
@@ -162,16 +164,17 @@ int main()
     tr.tds().remove_vertex(tmp);
     tr.tds().collect_garbage();
     CHECK(is_valid(tr, true) && is_delaunay(tr, true));
-    CHECK(*all_vertices(tr).begin() == V(0));
+    CHECK(*vertices(tr.tds()).begin() == V(0));
 
-    // a range in dimension -1, 0, 1: finite_vertices is empty / skips index 0
+    // dimension -1, 0, 1: the vertex range is empty / skips index 0, no face
     DTr small;
-    CHECK(finite_vertices(small).empty() && finite_faces(small).empty());
+    CHECK(vertices(small).empty() && faces(small).empty());
     insert(Point{ 1, 1 }, small);
-    CHECK(finite_vertices(small).size() == 1 && CGAL::number_of_finite_faces(small) == 1);
+    CHECK(vertices(small).size() == 1 && faces(small).empty() && CGAL::number_of_finite_faces(small) == 0);
     insert(Point{ 2, 2 }, small);
     insert(Point{ 3, 3 }, small);
-    CHECK(finite_vertices(small).size() == 3 && CGAL::number_of_finite_faces(small) == 2);
+    CHECK(vertices(small).size() == 3 && faces(small).empty() && CGAL::number_of_finite_faces(small) == 0);
+    CHECK(std::distance(edges(small).begin(), edges(small).end()) == 2);   // dimension 1: edges only
 
     // the BGL circulation around a vertex of the graph view
     for(V v : vertices(tr)) {

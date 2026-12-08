@@ -57,7 +57,7 @@ void cdt_run(std::mt19937& rng, int range, int steps, bool each)
       segs.push_back(c);
     } else if(op < 9) {
       std::vector<CDT::vertex_descriptor> cand;
-      for(auto v : finite_vertices(tr)) if(removable(v, tr, segs)) cand.push_back(v);
+      for(auto v : vertices(tr)) if(removable(v, tr, segs)) cand.push_back(v);
       if(cand.empty()) continue;
       remove(cand[rng() % cand.size()], tr);
     } else {
@@ -111,7 +111,7 @@ void plus_run(std::mt19937& rng, int steps)
     } else if(op < 9) {
       // a vertex which is no input point, with no or two collinear constrained edges
       std::vector<CDTP::vertex_descriptor> cand;
-      for(auto v : finite_vertices(tr)) {
+      for(auto v : vertices(tr)) {
         if(input_points.count(point(v, tr))) continue;
         if(removable(v, tr, segs_of())) cand.push_back(v);
       }
@@ -131,7 +131,7 @@ void plus_run(std::mt19937& rng, int steps)
       const auto vs = vertices_in_constraint(in.id, tr);
       CHECK(point(vs.front(), tr) == in.pts.front() && point(vs.back(), tr) == in.pts.back());
       for(std::size_t i = 0; i + 1 < vs.size(); ++i)
-        for(auto w : finite_vertices(tr))
+        for(auto w : vertices(tr))
           if(w != vs[i] && w != vs[i + 1]) CHECK(!strictly_inside(Seg{ point(vs[i], tr), point(vs[i + 1], tr) }, point(w, tr)));
     }
   }

@@ -38,7 +38,7 @@ int main()
               << " " << get(id, vertex(hiding_face(v, rt), 2, rt)) << std::endl;
 
   // Removing the heavy point (1.5, 1.5) reveals the points it hides, which keep their ids.
-  for(vertex_descriptor v : finite_vertices(rt))
+  for(vertex_descriptor v : vertices(rt))
     if(get(id, v) == 25) { remove(v, rt); break; }
   std::cout << "after removing point 25: " << number_of_finite_vertices(rt) << " visible vertices; hidden:";
   for(vertex_descriptor v : hidden_vertices(rt)) std::cout << " " << get(id, v);

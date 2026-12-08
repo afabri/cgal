@@ -26,11 +26,11 @@ void brute_force(const RT& rt, const std::vector<WPoint>& pts)
   const auto orient = k.orientation_2_object();
 
   if(dimension(rt) == 2)
-    for(auto f : finite_faces(rt))
+    for(auto f : faces(rt))
       for(const WPoint& q : pts)
         CHECK(power(point(f, 0, rt), point(f, 1, rt), point(f, 2, rt), q) != CGAL::ON_POSITIVE_SIDE);
   if(dimension(rt) == 1)
-    for(auto f : finite_faces(rt)) {
+    for(auto f : faces(rt)) {
       const WPoint& a = point(vertex(f, 0, rt), rt);
       const WPoint& b = point(vertex(f, 1, rt), rt);
       for(const WPoint& q : pts) {

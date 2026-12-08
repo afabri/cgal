@@ -28,8 +28,8 @@ above the lower hull of the lifted points does not appear in the
 triangulation: it is *hidden*. A hidden vertex is a vertex of the data
 structure without incident face (an isolated vertex), stored in the list of
 the face which contains its point. Hidden vertices keep their index, so
-vertex property maps (e.g. user data) work for them too; they are skipped by
-`finite_vertices()`.
+vertex property maps (e.g. user data) work for them too; they are not vertices of the
+graph `vertices(tr)`.
 
 After an insertion, the repair performs 2-2 flips on the edges which are
 not regular, and 3-1 flips which hide a vertex of degree 3. In dimension 1
@@ -470,7 +470,7 @@ bool is_regular(const Indexed_triangulation_2<GT, TDS, Regular_triangulation_var
   };
 
   if(dimension(tds) == 2) {
-    for(auto f : finite_faces(tr)) {
+    for(auto f : faces(tr)) {
       for(int i = 0; i < 3; ++i) {
         if(is_infinite(neighbor(f, i, tr), tr)) continue;
         if(gt.power_side_of_oriented_power_circle_2_object()(
@@ -484,7 +484,8 @@ bool is_regular(const Indexed_triangulation_2<GT, TDS, Regular_triangulation_var
     }
   }
   if(dimension(tds) == 1) {
-    for(auto f : finite_faces(tr)) {
+    for(auto f : faces(tds)) {
+      if(is_infinite(f, tr)) continue;
       const auto& a = point(vertex(f, 0, tr), tr);
       const auto& b = point(vertex(f, 1, tr), tr);
       for(int k = 0; k < 2; ++k) {          // the vertex beyond each end

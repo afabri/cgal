@@ -208,15 +208,17 @@ that the caller takes care of them.
 In `Plane_space`, the infinite vertex is the vertex of index 0: it is created
 first, in the empty data structure, it is never removed, and garbage
 collection keeps the order of the vertices. The finite vertices are therefore
-all the vertices but the first one: `finite_vertices()` returns the range of
-all vertices without its first element, `Finite_vertices_iterator` is the same
-type as `All_vertices_iterator`, and no iteration step tests for the infinite
-vertex. `is_infinite(v, tr)` is a comparison with a constant.
+all the vertices but the first one: `vertices(tr)` returns the range of all
+vertices of the data structure without its first element, its iterator is the
+vertex iterator of the data structure, and no iteration step tests for the
+infinite vertex. `is_infinite(v, tr)` is a comparison with a constant.
 
 Infinite faces have no such property, since flips move them anywhere in the
-face array: `Finite_faces_iterator` is a filter iterator, whose test compares
-the three vertex indices with 0. In dimension 2, `number_of_finite_faces()`
-is the number of faces minus the degree of the infinite vertex.
+face array: the iterator of `faces(tr)` is a filter iterator, whose test
+compares the three vertex indices with 0; it is `is_infinite(f, tr)`, which
+code iterating over `faces(tr.tds())` uses as well. In dimension 2,
+`number_of_finite_faces()` is the number of faces minus the degree of the
+infinite vertex.
 
 \subsection ITR2_Triangulation_Graph The Graph View of a Triangulation
 
@@ -228,8 +230,9 @@ edges and halfedges whose two vertices are finite. In the plane the graph has
 a border: a halfedge in an infinite face whose two vertices are finite is a
 border halfedge, its face is the null face, and `next()` and `prev()` follow
 the border. A periodic triangulation is a closed surface. In dimension 1 the
-graph has vertices and edges only. `all_vertices(tr)` and `all_faces(tr)`
-are the elements of the data structure, the infinite ones included.
+graph has vertices and edges only: `faces(tr)` is empty, and
+`number_of_finite_faces(tr)` is 0. The elements of the data structure, the
+infinite ones included, are `vertices(tr.tds())` and `faces(tr.tds())`.
 
 The upper bounds `num_vertices(tr)`, ... and the index property maps are the
 ones of the data structure: in the graph view of a triangulation, the
@@ -343,7 +346,7 @@ above the lower hull does not appear in the triangulation: it is *hidden*.
 stored in an intrusive list of the face which contains its point, with the
 properties `"v:hidden_face"`, `"v:hidden_next"` and `"f:hidden_head"`. Its index
 is stable, so the data attached to it (its label, say) is still there, and it
-becomes visible again if it is uncovered. `finite_vertices()` skips the hidden
+becomes visible again if it is uncovered. `vertices(tr)` skips the hidden
 vertices, `hidden_vertices()` iterates over them, and `hiding_face()` gives the
 face of a hidden vertex. The visitor of the variant redistributes the hidden
 vertices among the faces created by every operation.
@@ -526,7 +529,7 @@ constraint against its input polyline.
 | `Periodic_2_Delaunay_triangulation_2`, 9-sheeted covering | `Flat_torus_space`, offsets as a property, dummy points |
 | infinite vertex stored as a handle | the vertex of index 0 |
 | `remove()` members of each class, `remove_degree_3()`, ... | one `remove()`: ear flips, variant hooks |
-| `Finite_vertices_iterator`, a filter iterator | the iterator over all vertices, from the second one |
+| `Finite_vertices_iterator`, a filter iterator | `vertices(tr)`: the iterator over all vertices, from the second one |
 
 \subsection ITR2_Design_Limitations Current Limitations
 
