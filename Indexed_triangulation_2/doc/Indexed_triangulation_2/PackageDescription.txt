@@ -33,7 +33,15 @@
 
 /// \defgroup PkgIndexedTriangulation2Functions Triangulation Functions
 /// \ingroup PkgIndexedTriangulation2Ref
-/// The free functions operating on `CGAL::Indexed_triangulation_2`.
+/// The free functions operating on `CGAL::Indexed_triangulation_2`. As for the
+/// functions of the BGL package, they are function templates on the type `Tr`
+/// of the triangulation, `CGAL::Indexed_triangulation_2<GT, TDS, Variant, Space>`
+/// for any template arguments: `hidden_vertices()`, `hiding_face()` and
+/// `is_regular()` need a `CGAL::Regular_triangulation_variant`, the functions on
+/// constraints a constrained variant, and the functions on constraint ids a
+/// `CGAL::Constraint_hierarchy`. `is_valid()` takes the triangulation type
+/// itself, as `CGAL::is_valid(const T&)` would otherwise make `is_valid(tr)`
+/// ambiguous.
 
 /// \defgroup PkgIndexedTriangulation2Graph Graph View
 /// \ingroup PkgIndexedTriangulation2Functions

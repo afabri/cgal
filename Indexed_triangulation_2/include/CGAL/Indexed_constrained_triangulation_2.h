@@ -134,6 +134,15 @@ public:
 
   template <class Tr> bool is_constrained(F f, int i, const Tr&) const { return cm_[f][i]; }
 
+  // insert_constraint(va, vb, tr): the vertices along the constraint
+  template <class Tr>
+  std::vector<V> insert_constraint(V va, V vb, Tr& tr)
+  {
+    std::vector<V> chain{ va };
+    ICT_internal::insert_segment(va, vb, tr, chain);
+    return chain;
+  }
+
   // Sets the flag of the edge (f, i) on both sides.
   template <class Tr>
   void set_constrained(F f, int i, bool b, Tr& tr)
@@ -550,34 +559,31 @@ Inserts the constraint between the vertices `va` and `vb`. The constraint is
 split at the vertices lying on it; crossings with existing constraints are
 handled as the intersection tag of the variant says.
 
-Returns the vertices along the constraint, from `va` to `vb`.
+Returns the vertices along the constraint, from `va` to `vb`, a
+`std::vector<boost::graph_traits<Tr>::%vertex_descriptor>`; with a
+`Constraint_hierarchy` variant, the id of the new constraint, a `Constraint_id`.
 
 \pre the variant of `tr` is a constrained variant
 \throws Constraint_intersection_exception if the intersection tag does not
 allow an intersection. The part of the constraint before the intersection
 may already be inserted; the triangulation stays valid.
 */
-template <class GT, class TDS, class Variant, class Space>
-std::vector<typename boost::graph_traits<TDS>::vertex_descriptor>
-insert_constraint(typename boost::graph_traits<TDS>::vertex_descriptor va,
-                  typename boost::graph_traits<TDS>::vertex_descriptor vb,
-                  Indexed_triangulation_2<GT, TDS, Variant, Space>& tr)
+template <class Tr>
+auto insert_constraint(typename Tr::vertex_descriptor va,
+                       typename Tr::vertex_descriptor vb, Tr& tr)
 {
-  static_assert(Variant::is_constrained_variant, "insert_constraint() needs a constrained variant");
-  std::vector<typename boost::graph_traits<TDS>::vertex_descriptor> chain{ va };
-  ICT_internal::insert_segment(va, vb, tr, chain);
-  return chain;
+  static_assert(Tr::Variant_tag::is_constrained_variant, "insert_constraint() needs a constrained variant");
+  return tr.variant().insert_constraint(va, vb, tr);
 }
 
 /*!
-Inserts the points `p` and `q`, and the constraint between them.
-Returns the vertices along the constraint, from `p` to `q`.
+Inserts the points `p` and `q`, and the constraint between them. Returns
+what `insert_constraint(va, vb, tr)` returns for their vertices.
 */
-template <class GT, class TDS, class Variant, class Space>
-std::vector<typename boost::graph_traits<TDS>::vertex_descriptor>
-insert_constraint(const typename Indexed_triangulation_2<GT, TDS, Variant, Space>::Point& p,
-                  const typename Indexed_triangulation_2<GT, TDS, Variant, Space>::Point& q,
-                  Indexed_triangulation_2<GT, TDS, Variant, Space>& tr)
+template <class Tr>
+auto insert_constraint(const typename Tr::Point& p,
+                  const typename Tr::Point& q,
+                  Tr& tr)
 {
   const auto va = insert(p, tr);
   const auto vb = insert(q, tr, face(va, tr));
@@ -589,18 +595,17 @@ Removes the constraint flag of the edge `e`. In a constrained Delaunay
 triangulation the edges around are flipped to restore the constrained
 Delaunay property.
 */
-template <class GT, class TDS, class Variant, class Space>
-void remove_constrained_edge(typename boost::graph_traits<TDS>::edge_descriptor e,
-                             Indexed_triangulation_2<GT, TDS, Variant, Space>& tr)
+template <class Tr>
+void remove_constrained_edge(typename Tr::edge_descriptor e,
+                             Tr& tr)
 {
-  static_assert(!Variant::has_hierarchy, "with a constraint hierarchy, remove constraints by id");
-  using Tr = Indexed_triangulation_2<GT, TDS, Variant, Space>;
+  static_assert(!Tr::Variant_tag::has_hierarchy, "with a constraint hierarchy, remove constraints by id");
   const auto f = e.halfedge().face();
   const int i = e.halfedge().index();
   const auto u = vertex(f, (dimension(tr) == 1) ? 0 : ccw(i), tr);
   const auto w = vertex(f, (dimension(tr) == 1) ? 1 : cw(i), tr);
   tr.variant().set_constrained(f, i, false, tr);
-  if constexpr(Variant::is_Delaunay)
+  if constexpr(Tr::Variant_tag::is_Delaunay)
     if(dimension(tr) == 2)
       ICT_internal::restore_delaunay(std::vector<ICT_internal::Edge_vertices<Tr>>{ { u, w } }, tr);
 }
@@ -614,14 +619,13 @@ restored around them. The vertices stay.
 \pre the segment from `va` to `vb` is a chain of constrained edges.
 Not for a `Constraint_hierarchy`, whose constraints are removed by id.
 */
-template <class GT, class TDS, class Variant, class Space>
-void remove_constraint(typename boost::graph_traits<TDS>::vertex_descriptor va,
-                       typename boost::graph_traits<TDS>::vertex_descriptor vb,
-                       Indexed_triangulation_2<GT, TDS, Variant, Space>& tr)
+template <class Tr>
+void remove_constraint(typename Tr::vertex_descriptor va,
+                       typename Tr::vertex_descriptor vb,
+                       Tr& tr)
 {
-  static_assert(Variant::is_constrained_variant && !Variant::has_hierarchy,
+  static_assert(Tr::Variant_tag::is_constrained_variant && !Tr::Variant_tag::has_hierarchy,
                 "with a constraint hierarchy, remove constraints by id");
-  using Tr = Indexed_triangulation_2<GT, TDS, Variant, Space>;
   std::vector<ICT_internal::Edge_vertices<Tr>> freed;
   for(auto cur = va; cur != vb; ) {
     bool found = false;
@@ -637,7 +641,7 @@ void remove_constraint(typename boost::graph_traits<TDS>::vertex_descriptor va,
     CGAL_precondition_msg(found, "no constrained edge from va towards vb");
     if(!found) return;
   }
-  if constexpr(Variant::is_Delaunay)
+  if constexpr(Tr::Variant_tag::is_Delaunay)
     if(dimension(tr) == 2) ITR_internal::lawson_flips(freed, tr);
 }
 
@@ -648,51 +652,50 @@ void remove_constraint(typename boost::graph_traits<TDS>::vertex_descriptor va,
 
 /// The constrained edges incident to `v`. The other vertex of such an edge
 /// `e` is `source(e, tr) == v ? target(e, tr) : source(e, tr)`.
-template <class GT, class TDS, class Variant, class Space>
-std::vector<typename boost::graph_traits<TDS>::edge_descriptor>
-incident_constrained_edges(typename boost::graph_traits<TDS>::vertex_descriptor v,
-                           const Indexed_triangulation_2<GT, TDS, Variant, Space>& tr)
+template <class Tr>
+std::vector<typename Tr::edge_descriptor>
+incident_constrained_edges(typename Tr::vertex_descriptor v,
+                           const Tr& tr)
 {
-  using H = typename boost::graph_traits<TDS>::halfedge_descriptor;
-  std::vector<typename boost::graph_traits<TDS>::edge_descriptor> res;
+  using H = typename Tr::halfedge_descriptor;
+  std::vector<typename Tr::edge_descriptor> res;
   for(const auto& [f, i, w] : ICT_internal::incident_constrained(v, tr)) res.push_back(edge(H(f, i), tr));
   return res;
 }
 
 /// Whether `v` is incident to a constrained edge.
-template <class GT, class TDS, class Variant, class Space>
-bool are_there_incident_constraints(typename boost::graph_traits<TDS>::vertex_descriptor v,
-                                    const Indexed_triangulation_2<GT, TDS, Variant, Space>& tr)
+template <class Tr>
+bool are_there_incident_constraints(typename Tr::vertex_descriptor v,
+                                    const Tr& tr)
 { return !ICT_internal::incident_constrained(v, tr).empty(); }
 
 /// Removes the constraint flag of the edges incident to `v`, and restores the
 /// constrained Delaunay property around them. Not for a `Constraint_hierarchy`.
-template <class GT, class TDS, class Variant, class Space>
-void remove_incident_constraints(typename boost::graph_traits<TDS>::vertex_descriptor v,
-                                 Indexed_triangulation_2<GT, TDS, Variant, Space>& tr)
+template <class Tr>
+void remove_incident_constraints(typename Tr::vertex_descriptor v,
+                                 Tr& tr)
 {
-  static_assert(Variant::is_constrained_variant && !Variant::has_hierarchy,
+  static_assert(Tr::Variant_tag::is_constrained_variant && !Tr::Variant_tag::has_hierarchy,
                 "with a constraint hierarchy, remove constraints by id");
-  using Tr = Indexed_triangulation_2<GT, TDS, Variant, Space>;
   std::vector<ICT_internal::Edge_vertices<Tr>> freed;
   for(const auto& [f, i, w] : ICT_internal::incident_constrained(v, tr)) {
     tr.variant().set_constrained(f, i, false, tr);
     freed.push_back({ v, w });
   }
-  if constexpr(Variant::is_Delaunay)
+  if constexpr(Tr::Variant_tag::is_Delaunay)
     if(dimension(tr) == 2) ITR_internal::lawson_flips(freed, tr);
 }
 
 /// The constrained edges, each one once: the edges of `edges(tr)` for which
 /// `is_constrained(e, tr)`.
-template <class GT, class TDS, class Variant, class Space>
+template <class Tr>
 Iterator_range<boost::filter_iterator<
-  ICT_internal::Is_constrained_edge<Indexed_triangulation_2<GT, TDS, Variant, Space>>,
-  typename boost::graph_traits<Indexed_triangulation_2<GT, TDS, Variant, Space>>::edge_iterator>>
-constrained_edges(const Indexed_triangulation_2<GT, TDS, Variant, Space>& tr)
+  ICT_internal::Is_constrained_edge<Tr>,
+  typename boost::graph_traits<Tr>::edge_iterator>>
+constrained_edges(const Tr& tr)
 {
   const auto all = edges(tr);
-  const ICT_internal::Is_constrained_edge<Indexed_triangulation_2<GT, TDS, Variant, Space>> pred{ &tr };
+  const ICT_internal::Is_constrained_edge<Tr> pred{ &tr };
   return make_range(boost::make_filter_iterator(pred, all.begin(), all.end()),
                     boost::make_filter_iterator(pred, all.end(), all.end()));
 }
@@ -725,9 +728,9 @@ struct Constrained_edge_map
 
 /// \ingroup PkgIndexedTriangulation2Constraints
 /// The property map telling whether an edge of `tr` is constrained.
-template <class GT, class TDS, class Variant, class Space>
-Constrained_edge_map<Indexed_triangulation_2<GT, TDS, Variant, Space>>
-constrained_edge_map(const Indexed_triangulation_2<GT, TDS, Variant, Space>& tr)
+template <class Tr>
+Constrained_edge_map<Tr>
+constrained_edge_map(const Tr& tr)
 { return { &tr }; }
 
 

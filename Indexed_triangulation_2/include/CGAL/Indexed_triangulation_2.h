@@ -912,12 +912,6 @@ struct graph_has_property<Indexed_triangulation_2<GT, TDS, Variant, Space>, boos
 // ---------------------------------------------------------------------------
 
 /// \cond SKIP_IN_MANUAL
-#define CGAL_ITR_TEMPLATE template <class GT, class TDS, class Variant, class Space>
-#define CGAL_ITR Indexed_triangulation_2<GT, TDS, Variant, Space>
-#define CGAL_ITR_V typename CGAL_ITR::vertex_descriptor
-#define CGAL_ITR_F typename CGAL_ITR::face_descriptor
-#define CGAL_ITR_H typename CGAL_ITR::halfedge_descriptor
-#define CGAL_ITR_E typename CGAL_ITR::edge_descriptor
 /// \endcond
 
 /// \addtogroup PkgIndexedTriangulation2Combinatorics
@@ -930,58 +924,58 @@ struct graph_has_property<Indexed_triangulation_2<GT, TDS, Variant, Space>, boos
 /// @{
 
 /// The dimension of the triangulation.
-CGAL_ITR_TEMPLATE int  dimension(const CGAL_ITR& tr)    { return dimension(tr.tds()); }
+template <class Tr> int  dimension(const Tr& tr)    { return dimension(tr.tds()); }
 /// A face incident to `v`.
-CGAL_ITR_TEMPLATE auto face(CGAL_ITR_V v, const CGAL_ITR& tr)             { return face(v, tr.tds()); }
+template <class Tr> auto face(typename Tr::vertex_descriptor v, const Tr& tr)             { return face(v, tr.tds()); }
 /// The vertex `i` of `f`.
-CGAL_ITR_TEMPLATE auto vertex(CGAL_ITR_F f, int i, const CGAL_ITR& tr)    { return vertex(f, i, tr.tds()); }
+template <class Tr> auto vertex(typename Tr::face_descriptor f, int i, const Tr& tr)    { return vertex(f, i, tr.tds()); }
 /// The neighbor of `f` opposite to its vertex `i`.
-CGAL_ITR_TEMPLATE auto neighbor(CGAL_ITR_F f, int i, const CGAL_ITR& tr)  { return neighbor(f, i, tr.tds()); }
+template <class Tr> auto neighbor(typename Tr::face_descriptor f, int i, const Tr& tr)  { return neighbor(f, i, tr.tds()); }
 /// The index of `v` in `f`.
-CGAL_ITR_TEMPLATE int  index(CGAL_ITR_F f, CGAL_ITR_V v, const CGAL_ITR& tr) { return index(f, v, tr.tds()); }
+template <class Tr> int  index(typename Tr::face_descriptor f, typename Tr::vertex_descriptor v, const Tr& tr) { return index(f, v, tr.tds()); }
 /// The index of the neighbor `n` of `f`.
-CGAL_ITR_TEMPLATE int  index(CGAL_ITR_F f, CGAL_ITR_F n, const CGAL_ITR& tr) { return index(f, n, tr.tds()); }
+template <class Tr> int  index(typename Tr::face_descriptor f, typename Tr::face_descriptor n, const Tr& tr) { return index(f, n, tr.tds()); }
 /// Whether `v` is a vertex of `f`.
-CGAL_ITR_TEMPLATE bool has_vertex(CGAL_ITR_F f, CGAL_ITR_V v, const CGAL_ITR& tr) { return has_vertex(f, v, tr.tds()); }
+template <class Tr> bool has_vertex(typename Tr::face_descriptor f, typename Tr::vertex_descriptor v, const Tr& tr) { return has_vertex(f, v, tr.tds()); }
 /// The index of `f` in `neighbor(f, i, tr)`.
-CGAL_ITR_TEMPLATE int  mirror_index(CGAL_ITR_F f, int i, const CGAL_ITR& tr)  { return mirror_index(f, i, tr.tds()); }
+template <class Tr> int  mirror_index(typename Tr::face_descriptor f, int i, const Tr& tr)  { return mirror_index(f, i, tr.tds()); }
 /// The vertex of `neighbor(f, i, tr)` opposite to `f`.
-CGAL_ITR_TEMPLATE auto mirror_vertex(CGAL_ITR_F f, int i, const CGAL_ITR& tr) { return mirror_vertex(f, i, tr.tds()); }
+template <class Tr> auto mirror_vertex(typename Tr::face_descriptor f, int i, const Tr& tr) { return mirror_vertex(f, i, tr.tds()); }
 /// @}
 
 /// \addtogroup PkgIndexedTriangulation2Access
 /// @{
 
 /// Whether `v` is the infinite vertex. Always `false` in spaces without infinite vertex.
-CGAL_ITR_TEMPLATE bool is_infinite(CGAL_ITR_V v, const CGAL_ITR& tr)
+template <class Tr> bool is_infinite(typename Tr::vertex_descriptor v, const Tr& tr)
 { return tr.space().is_infinite_vertex(v, tr); }
 
 /// Whether `f` is incident to the infinite vertex.
-CGAL_ITR_TEMPLATE bool is_infinite(CGAL_ITR_F f, const CGAL_ITR& tr)
+template <class Tr> bool is_infinite(typename Tr::face_descriptor f, const Tr& tr)
 { return tr.space().is_infinite_face(f, tr); }
 
 /// Whether the edge `(f, i)` is incident to the infinite vertex.
-CGAL_ITR_TEMPLATE bool is_infinite(CGAL_ITR_F f, int i, const CGAL_ITR& tr)
+template <class Tr> bool is_infinite(typename Tr::face_descriptor f, int i, const Tr& tr)
 {
   if(dimension(tr) == 1) return is_infinite(f, tr);
   return is_infinite(vertex(f, ccw(i), tr), tr) || is_infinite(vertex(f, cw(i), tr), tr);
 }
 
 /// Whether `v` is a hidden vertex (regular triangulations).
-CGAL_ITR_TEMPLATE bool is_hidden(CGAL_ITR_V v, const CGAL_ITR& tr)
+template <class Tr> bool is_hidden(typename Tr::vertex_descriptor v, const Tr& tr)
 { return tr.variant().is_hidden(v, tr); }
 
 /// Whether the edge `(f, i)` is constrained (constrained variants).
-CGAL_ITR_TEMPLATE bool is_constrained(CGAL_ITR_F f, int i, const CGAL_ITR& tr)
+template <class Tr> bool is_constrained(typename Tr::face_descriptor f, int i, const Tr& tr)
 { return tr.variant().is_constrained(f, i, tr); }
 
 /// Whether the edge `e` is constrained (constrained variants).
-CGAL_ITR_TEMPLATE bool is_constrained(CGAL_ITR_E e, const CGAL_ITR& tr)
+template <class Tr> bool is_constrained(typename Tr::edge_descriptor e, const Tr& tr)
 { return tr.variant().is_constrained(e.halfedge().face(), e.halfedge().index(), tr); }
 
 /// The point stored at `v` (in the original domain for periodic spaces).
 /// \pre `!is_infinite(v, tr)`
-CGAL_ITR_TEMPLATE decltype(auto) point(CGAL_ITR_V v, const CGAL_ITR& tr)
+template <class Tr> decltype(auto) point(typename Tr::vertex_descriptor v, const Tr& tr)
 {
   CGAL_precondition(!is_infinite(v, tr));
   return get(tr.point_map(), v);
@@ -990,19 +984,19 @@ CGAL_ITR_TEMPLATE decltype(auto) point(CGAL_ITR_V v, const CGAL_ITR& tr)
 /// The point of the vertex `i` of `f`, in the frame of `f`. Geometric code
 /// uses this function rather than `point(vertex(f, i, tr), tr)`: the two
 /// differ in periodic spaces.
-CGAL_ITR_TEMPLATE decltype(auto) point(CGAL_ITR_F f, int i, const CGAL_ITR& tr)
+template <class Tr> decltype(auto) point(typename Tr::face_descriptor f, int i, const Tr& tr)
 { return tr.space().point_in_face(f, i, tr); }
 
 /// The point of `mirror_vertex(f, i, tr)`, in the frame of `f`.
-CGAL_ITR_TEMPLATE decltype(auto) point_across(CGAL_ITR_F f, int i, const CGAL_ITR& tr)
+template <class Tr> decltype(auto) point_across(typename Tr::face_descriptor f, int i, const Tr& tr)
 { return tr.space().point_across(f, i, tr); }
 
 /// The number of finite vertices that are not hidden.
-CGAL_ITR_TEMPLATE std::size_t number_of_finite_vertices(const CGAL_ITR& tr)
+template <class Tr> std::size_t number_of_finite_vertices(const Tr& tr)
 { return tr.space().count_finite_vertices(tr); }
 
 /// The number of finite faces: 0 unless `dimension(tr) == 2`.
-CGAL_ITR_TEMPLATE std::size_t number_of_finite_faces(const CGAL_ITR& tr)
+template <class Tr> std::size_t number_of_finite_faces(const Tr& tr)
 { return tr.space().count_finite_faces(tr); }
 /// @}
 
@@ -1032,12 +1026,12 @@ CGAL_ITR_TEMPLATE std::size_t number_of_finite_faces(const CGAL_ITR& tr)
 /// the plane, the infinite vertex is the vertex of index 0, so without hidden
 /// vertices this is the vertex range of the data structure without its first
 /// element, and no iteration step tests for the infinite vertex.
-CGAL_ITR_TEMPLATE
-Iterator_range<typename boost::graph_traits<CGAL_ITR>::vertex_iterator> vertices(const CGAL_ITR& tr)
+template <class Tr>
+Iterator_range<typename boost::graph_traits<Tr>::vertex_iterator> vertices(const Tr& tr)
 {
   const auto r = tr.space().finite_vertex_range(tr);
-  if constexpr(Variant::has_hidden_vertices) {
-    const ITR_internal::Is_visible_vertex<CGAL_ITR> pred{ &tr };
+  if constexpr(Tr::Variant_tag::has_hidden_vertices) {
+    const ITR_internal::Is_visible_vertex<Tr> pred{ &tr };
     return make_range(boost::make_filter_iterator(pred, r.begin(), r.end()),
                       boost::make_filter_iterator(pred, r.end(), r.end()));
   } else {
@@ -1047,32 +1041,32 @@ Iterator_range<typename boost::graph_traits<CGAL_ITR>::vertex_iterator> vertices
 
 /// The faces of the graph: the finite faces; empty unless `dimension(tr) == 2`.
 /// The faces of the data structure, the infinite ones included, are `faces(tr.tds())`.
-CGAL_ITR_TEMPLATE
-Iterator_range<typename boost::graph_traits<CGAL_ITR>::face_iterator> faces(const CGAL_ITR& tr)
+template <class Tr>
+Iterator_range<typename boost::graph_traits<Tr>::face_iterator> faces(const Tr& tr)
 {
   const auto all = faces(tr.tds());
-  const ITR_internal::Is_finite_face<CGAL_ITR> pred{ &tr };
+  const ITR_internal::Is_finite_face<Tr> pred{ &tr };
   const auto end = boost::make_filter_iterator(pred, all.end(), all.end());
   if(dimension(tr) != 2) return make_range(end, end);
   return make_range(boost::make_filter_iterator(pred, all.begin(), all.end()), end);
 }
 
 /// The halfedges of the graph, the border ones included; empty unless `dimension(tr) == 2`.
-CGAL_ITR_TEMPLATE
-Iterator_range<typename boost::graph_traits<CGAL_ITR>::halfedge_iterator> halfedges(const CGAL_ITR& tr)
+template <class Tr>
+Iterator_range<typename boost::graph_traits<Tr>::halfedge_iterator> halfedges(const Tr& tr)
 {
   const auto all = halfedges(tr.tds());
-  const ITR_internal::Is_finite_edge<CGAL_ITR> pred{ &tr };
+  const ITR_internal::Is_finite_edge<Tr> pred{ &tr };
   return make_range(boost::make_filter_iterator(pred, all.begin(), all.end()),
                     boost::make_filter_iterator(pred, all.end(), all.end()));
 }
 
 /// The edges of the graph, each one once.
-CGAL_ITR_TEMPLATE
-Iterator_range<typename boost::graph_traits<CGAL_ITR>::edge_iterator> edges(const CGAL_ITR& tr)
+template <class Tr>
+Iterator_range<typename boost::graph_traits<Tr>::edge_iterator> edges(const Tr& tr)
 {
   const auto all = edges(tr.tds());
-  const ITR_internal::Is_finite_edge<CGAL_ITR> pred{ &tr };
+  const ITR_internal::Is_finite_edge<Tr> pred{ &tr };
   return make_range(boost::make_filter_iterator(pred, all.begin(), all.end()),
                     boost::make_filter_iterator(pred, all.end(), all.end()));
 }
@@ -1081,34 +1075,34 @@ Iterator_range<typename boost::graph_traits<CGAL_ITR>::edge_iterator> edges(cons
 /// the data structure, whose vertices include the infinite vertex, the hidden
 /// vertices and the removed ones. The number of vertices of the graph is
 /// `number_of_finite_vertices(tr)`.
-CGAL_ITR_TEMPLATE typename CGAL_ITR::size_type num_vertices(const CGAL_ITR& tr) { return num_vertices(tr.tds()); }
+template <class Tr> typename Tr::size_type num_vertices(const Tr& tr) { return num_vertices(tr.tds()); }
 
 /// An upper bound of the face indices: the one of the data structure. The
 /// number of faces of the graph is `number_of_finite_faces(tr)` in dimension 2.
-CGAL_ITR_TEMPLATE typename CGAL_ITR::size_type num_faces(const CGAL_ITR& tr) { return num_faces(tr.tds()); }
+template <class Tr> typename Tr::size_type num_faces(const Tr& tr) { return num_faces(tr.tds()); }
 
 /// An upper bound of the edge indices: the one of the data structure.
-CGAL_ITR_TEMPLATE typename CGAL_ITR::size_type num_edges(const CGAL_ITR& tr) { return num_edges(tr.tds()); }
+template <class Tr> typename Tr::size_type num_edges(const Tr& tr) { return num_edges(tr.tds()); }
 
 /// An upper bound of the halfedge indices: the one of the data structure.
-CGAL_ITR_TEMPLATE typename CGAL_ITR::size_type num_halfedges(const CGAL_ITR& tr) { return num_halfedges(tr.tds()); }
+template <class Tr> typename Tr::size_type num_halfedges(const Tr& tr) { return num_halfedges(tr.tds()); }
 
 /// The source of `h`.
-CGAL_ITR_TEMPLATE CGAL_ITR_V source(CGAL_ITR_H h, const CGAL_ITR& tr) { return source(h, tr.tds()); }
+template <class Tr> typename Tr::vertex_descriptor source(typename Tr::halfedge_descriptor h, const Tr& tr) { return source(h, tr.tds()); }
 /// The target of `h`.
-CGAL_ITR_TEMPLATE CGAL_ITR_V target(CGAL_ITR_H h, const CGAL_ITR& tr) { return target(h, tr.tds()); }
+template <class Tr> typename Tr::vertex_descriptor target(typename Tr::halfedge_descriptor h, const Tr& tr) { return target(h, tr.tds()); }
 /// The source of `e`: the source of `halfedge(e, tr)`.
-CGAL_ITR_TEMPLATE CGAL_ITR_V source(CGAL_ITR_E e, const CGAL_ITR& tr) { return source(e, tr.tds()); }
+template <class Tr> typename Tr::vertex_descriptor source(typename Tr::edge_descriptor e, const Tr& tr) { return source(e, tr.tds()); }
 /// The target of `e`: the target of `halfedge(e, tr)`.
-CGAL_ITR_TEMPLATE CGAL_ITR_V target(CGAL_ITR_E e, const CGAL_ITR& tr) { return target(e, tr.tds()); }
+template <class Tr> typename Tr::vertex_descriptor target(typename Tr::edge_descriptor e, const Tr& tr) { return target(e, tr.tds()); }
 
 /// The opposite halfedge.
 /// \pre `dimension(tr) == 2`
-CGAL_ITR_TEMPLATE CGAL_ITR_H opposite(CGAL_ITR_H h, const CGAL_ITR& tr) { return opposite(h, tr.tds()); }
+template <class Tr> typename Tr::halfedge_descriptor opposite(typename Tr::halfedge_descriptor h, const Tr& tr) { return opposite(h, tr.tds()); }
 
 /// The next halfedge, along the face of `h`, or along the border for a border halfedge.
 /// \pre `dimension(tr) == 2`
-CGAL_ITR_TEMPLATE CGAL_ITR_H next(CGAL_ITR_H h, const CGAL_ITR& tr)
+template <class Tr> typename Tr::halfedge_descriptor next(typename Tr::halfedge_descriptor h, const Tr& tr)
 {
   const auto& tds = tr.tds();
   const auto f = h.face();
@@ -1117,42 +1111,42 @@ CGAL_ITR_TEMPLATE CGAL_ITR_H next(CGAL_ITR_H h, const CGAL_ITR& tr)
   // opposite to a, across the edge from b to the infinite vertex
   CGAL_precondition(is_infinite(vertex(f, h.index(), tds), tr));
   const auto g = neighbor(f, ccw(h.index()), tds);
-  return CGAL_ITR_H(g, index(g, vertex(f, h.index(), tds), tds));
+  return typename Tr::halfedge_descriptor(g, index(g, vertex(f, h.index(), tds), tds));
 }
 
 /// The previous halfedge, along the face of `h`, or along the border for a border halfedge.
 /// \pre `dimension(tr) == 2`
-CGAL_ITR_TEMPLATE CGAL_ITR_H prev(CGAL_ITR_H h, const CGAL_ITR& tr)
+template <class Tr> typename Tr::halfedge_descriptor prev(typename Tr::halfedge_descriptor h, const Tr& tr)
 {
   const auto& tds = tr.tds();
   const auto f = h.face();
   if(!is_infinite(f, tr)) return prev(h, tds);
   CGAL_precondition(is_infinite(vertex(f, h.index(), tds), tr));
   const auto g = neighbor(f, cw(h.index()), tds);
-  return CGAL_ITR_H(g, index(g, vertex(f, h.index(), tds), tds));
+  return typename Tr::halfedge_descriptor(g, index(g, vertex(f, h.index(), tds), tds));
 }
 
 /// The edge of `h`, with `halfedge(edge(h, tr), tr) == h`.
-CGAL_ITR_TEMPLATE CGAL_ITR_E edge(CGAL_ITR_H h, const CGAL_ITR& tr) { return edge(h, tr.tds()); }
+template <class Tr> typename Tr::edge_descriptor edge(typename Tr::halfedge_descriptor h, const Tr& tr) { return edge(h, tr.tds()); }
 /// The halfedge `e` was made from.
-CGAL_ITR_TEMPLATE CGAL_ITR_H halfedge(CGAL_ITR_E e, const CGAL_ITR&) { return e.halfedge(); }
+template <class Tr> typename Tr::halfedge_descriptor halfedge(typename Tr::edge_descriptor e, const Tr&) { return e.halfedge(); }
 
 /// The face of `h`: `h.face()` if it is finite, the null face for a border halfedge.
-CGAL_ITR_TEMPLATE CGAL_ITR_F face(CGAL_ITR_H h, const CGAL_ITR& tr)
-{ return is_infinite(h.face(), tr) ? CGAL_ITR_F() : h.face(); }
+template <class Tr> typename Tr::face_descriptor face(typename Tr::halfedge_descriptor h, const Tr& tr)
+{ return is_infinite(h.face(), tr) ? typename Tr::face_descriptor() : h.face(); }
 
 /// The halfedge `(f, 0)` of the finite face `f`.
 /// \pre `!is_infinite(f, tr)`
-CGAL_ITR_TEMPLATE CGAL_ITR_H halfedge(CGAL_ITR_F f, const CGAL_ITR& tr)
+template <class Tr> typename Tr::halfedge_descriptor halfedge(typename Tr::face_descriptor f, const Tr& tr)
 {
   CGAL_precondition(!is_infinite(f, tr));
   CGAL_USE(tr);
-  return CGAL_ITR_H(f, 0);
+  return typename Tr::halfedge_descriptor(f, 0);
 }
 
 /// A halfedge with target `v`, in a finite face.
 /// \pre `dimension(tr) == 2`, and `v` is a vertex of the graph
-CGAL_ITR_TEMPLATE CGAL_ITR_H halfedge(CGAL_ITR_V v, const CGAL_ITR& tr)
+template <class Tr> typename Tr::halfedge_descriptor halfedge(typename Tr::vertex_descriptor v, const Tr& tr)
 {
   CGAL_precondition(dimension(tr) == 2 && !is_infinite(v, tr) && !is_hidden(v, tr));
   const auto& tds = tr.tds();
@@ -1162,55 +1156,49 @@ CGAL_ITR_TEMPLATE CGAL_ITR_H halfedge(CGAL_ITR_V v, const CGAL_ITR& tr)
     f = neighbor(f, cw(i), tds);
     i = index(f, v, tds);
   }
-  return CGAL_ITR_H(f, ccw(i));
+  return typename Tr::halfedge_descriptor(f, ccw(i));
 }
 
 /// The number of halfedges of `f`: 3.
-CGAL_ITR_TEMPLATE typename CGAL_ITR::size_type degree(CGAL_ITR_F, const CGAL_ITR&) { return 3; }
+template <class Tr> typename Tr::size_type degree(typename Tr::face_descriptor, const Tr&) { return 3; }
 
 /// The halfedge from `u` to `v`, and whether it exists.
 /// \pre `dimension(tr) == 2`
-CGAL_ITR_TEMPLATE std::pair<CGAL_ITR_H, bool> halfedge(CGAL_ITR_V u, CGAL_ITR_V v, const CGAL_ITR& tr)
+template <class Tr> std::pair<typename Tr::halfedge_descriptor, bool> halfedge(typename Tr::vertex_descriptor u, typename Tr::vertex_descriptor v, const Tr& tr)
 { return ITDS_2_internal::halfedge_between(u, v, tr); }
 
 /// The edge between `u` and `v`, made from the halfedge from `u` to `v`, and whether it exists.
 /// \pre `dimension(tr) == 2`
-CGAL_ITR_TEMPLATE std::pair<CGAL_ITR_E, bool> edge(CGAL_ITR_V u, CGAL_ITR_V v, const CGAL_ITR& tr)
+template <class Tr> std::pair<typename Tr::edge_descriptor, bool> edge(typename Tr::vertex_descriptor u, typename Tr::vertex_descriptor v, const Tr& tr)
 {
   const auto [h, found] = halfedge(u, v, tr);
-  return { found ? edge(h, tr) : CGAL_ITR_E(), found };
+  return { found ? edge(h, tr) : typename Tr::edge_descriptor(), found };
 }
 
 /// The number of edges of the graph incident to `v`.
 /// \pre `dimension(tr) == 2`
-CGAL_ITR_TEMPLATE typename CGAL_ITR::size_type degree(CGAL_ITR_V v, const CGAL_ITR& tr)
+template <class Tr> typename Tr::size_type degree(typename Tr::vertex_descriptor v, const Tr& tr)
 { return ITDS_2_internal::vertex_degree(v, tr); }
 /// Same as `degree(v, tr)`.
-CGAL_ITR_TEMPLATE typename CGAL_ITR::size_type out_degree(CGAL_ITR_V v, const CGAL_ITR& tr) { return degree(v, tr); }
+template <class Tr> typename Tr::size_type out_degree(typename Tr::vertex_descriptor v, const Tr& tr) { return degree(v, tr); }
 /// Same as `degree(v, tr)`.
-CGAL_ITR_TEMPLATE typename CGAL_ITR::size_type in_degree(CGAL_ITR_V v, const CGAL_ITR& tr)  { return degree(v, tr); }
+template <class Tr> typename Tr::size_type in_degree(typename Tr::vertex_descriptor v, const Tr& tr)  { return degree(v, tr); }
 
 /// The edges incident to `v`, with `v` as source.
 /// \pre `dimension(tr) == 2`
-CGAL_ITR_TEMPLATE Iterator_range<Out_edge_iterator<CGAL_ITR>> out_edges(CGAL_ITR_V v, const CGAL_ITR& tr)
+template <class Tr> Iterator_range<Out_edge_iterator<Tr>> out_edges(typename Tr::vertex_descriptor v, const Tr& tr)
 { return ITDS_2_internal::out_edges_of(v, tr); }
 
 /// The edges incident to `v`, with `v` as target.
 /// \pre `dimension(tr) == 2`
-CGAL_ITR_TEMPLATE Iterator_range<In_edge_iterator<CGAL_ITR>> in_edges(CGAL_ITR_V v, const CGAL_ITR& tr)
+template <class Tr> Iterator_range<In_edge_iterator<Tr>> in_edges(typename Tr::vertex_descriptor v, const Tr& tr)
 { return ITDS_2_internal::in_edges_of(v, tr); }
 
-/// The vertices adjacent to `v`.
-/// \pre `dimension(tr) == 2`
-CGAL_ITR_TEMPLATE Iterator_range<Vertex_around_target_iterator<CGAL_ITR>>
-adjacent_vertices(CGAL_ITR_V v, const CGAL_ITR& tr)
-{ return ITDS_2_internal::adjacent_vertices_of(v, tr); }
-
 /// The point property map, `tr.point_map()`.
-CGAL_ITR_TEMPLATE typename CGAL_ITR::Point_map get(vertex_point_t, const CGAL_ITR& tr) { return tr.point_map(); }
+template <class Tr> typename Tr::Point_map get(vertex_point_t, const Tr& tr) { return tr.point_map(); }
 
 /// \cond SKIP_IN_MANUAL
-CGAL_ITR_TEMPLATE const typename CGAL_ITR::Point& get(vertex_point_t, const CGAL_ITR& tr, CGAL_ITR_V v) { return point(v, tr); }
+template <class Tr> const typename Tr::Point& get(vertex_point_t, const Tr& tr, typename Tr::vertex_descriptor v) { return point(v, tr); }
 /// \endcond
 
 /// The index property maps, for the tags `boost::vertex_index`,
@@ -1221,12 +1209,12 @@ CGAL_ITR_TEMPLATE const typename CGAL_ITR::Point& get(vertex_point_t, const CGAL
 /// elements leave gaps, as removed elements do in a `Surface_mesh`.
 template <class Tag, class GT, class TDS, class Variant, class Space,
           std::enable_if_t<ITDS_2_internal::Is_index_tag<Tag>::value, int> = 0>
-typename boost::property_map<TDS, Tag>::const_type get(Tag t, const CGAL_ITR& tr) { return get(t, tr.tds()); }
+typename boost::property_map<TDS, Tag>::const_type get(Tag t, const Indexed_triangulation_2<GT, TDS, Variant, Space>& tr) { return get(t, tr.tds()); }
 
 /// \cond SKIP_IN_MANUAL
 template <class Tag, class GT, class TDS, class Variant, class Space,
           std::enable_if_t<ITDS_2_internal::Is_index_tag<Tag>::value, int> = 0>
-std::uint32_t get(Tag t, const CGAL_ITR& tr, typename ITDS_2_internal::Index_tag_key<Tag, TDS>::type k)
+std::uint32_t get(Tag t, const Indexed_triangulation_2<GT, TDS, Variant, Space>& tr, typename ITDS_2_internal::Index_tag_key<Tag, TDS>::type k)
 { return get(t, tr.tds(), k); }
 /// \endcond
 /// @}
@@ -1240,8 +1228,8 @@ Locates `p`. In dimension 2 the location is a remembering stochastic walk
 from `hint`, which terminates on any triangulation, Delaunay or not.
 For weighted points, the location only uses the bare point.
 */
-CGAL_ITR_TEMPLATE Locate_result<CGAL_ITR_F, typename Space::Offset>
-locate(const typename CGAL_ITR::Point& p, const CGAL_ITR& tr, CGAL_ITR_F hint = CGAL_ITR_F())
+template <class Tr> Locate_result<typename Tr::face_descriptor, typename Tr::Offset>
+locate(const typename Tr::Point& p, const Tr& tr, typename Tr::face_descriptor hint = {})
 { return tr.space().locate_point(p, tr, hint); }
 /// @}
 
@@ -1254,9 +1242,9 @@ variant require, until the triangulation is valid for the variant again
 (Lawson's algorithm). Called by `insert()`; exposed for algorithms that
 modify the data structure directly.
 */
-CGAL_ITR_TEMPLATE void restore_after_insertion(CGAL_ITR_V v, CGAL_ITR& tr)
+template <class Tr> void restore_after_insertion(typename Tr::vertex_descriptor v, Tr& tr)
 {
-  using F = CGAL_ITR_F;
+  using F = typename Tr::face_descriptor;
   auto& tds = tr.tds();
   auto vis = ITR_internal::make_visitor(tr);
   std::vector<F> stack, postponed;
@@ -1376,18 +1364,18 @@ Inserts `p` at the location `lr` computed by `locate()`, and returns its
 vertex: the existing vertex if `p` is already there, or a hidden vertex if
 the variant hides `p`.
 */
-CGAL_ITR_TEMPLATE CGAL_ITR_V
-insert(const typename CGAL_ITR::Point& p,
-       const Locate_result<CGAL_ITR_F, typename Space::Offset>& lr, CGAL_ITR& tr)
-{ return ITR_internal::insert_at(p, lr, tr, CGAL_ITR_V()); }
+template <class Tr> typename Tr::vertex_descriptor
+insert(const typename Tr::Point& p,
+       const Locate_result<typename Tr::face_descriptor, typename Tr::Offset>& lr, Tr& tr)
+{ return ITR_internal::insert_at(p, lr, tr, typename Tr::vertex_descriptor()); }
 
 /*!
 Inserts `p` and returns its vertex: the existing vertex if `p` is already
 there, or a hidden vertex if the variant hides `p`.
 \param hint a face to start the point location from
 */
-CGAL_ITR_TEMPLATE CGAL_ITR_V
-insert(const typename CGAL_ITR::Point& p, CGAL_ITR& tr, CGAL_ITR_F hint = CGAL_ITR_F())
+template <class Tr> typename Tr::vertex_descriptor
+insert(const typename Tr::Point& p, Tr& tr, typename Tr::face_descriptor hint = {})
 { return insert(p, locate(p, tr, hint), tr); }
 
 /*!
@@ -1395,15 +1383,15 @@ Inserts the points of the range `[first, last)`, each one located from the
 vertex of the previous one, and returns the number of new vertices (hidden
 ones included).
 */
-template <class InputIterator, class GT, class TDS, class Variant, class Space>
-std::size_t insert(InputIterator first, InputIterator last, CGAL_ITR& tr)
+template <class InputIterator, class Tr>
+std::size_t insert(InputIterator first, InputIterator last, Tr& tr)
 {
   const std::size_t n = tr.tds().number_of_vertices();
-  CGAL_ITR_F hint;
+  typename Tr::face_descriptor hint;
   for(; first != last; ++first) {
     const auto v = insert(*first, tr, hint);
     const auto f = face(v, tr);
-    if(f != CGAL_ITR::null_face()) hint = f;
+    if(f != Tr::null_face()) hint = f;
   }
   return std::size_t(tr.tds().number_of_vertices()) - n;
 }
@@ -1594,10 +1582,10 @@ to no constrained edge, or to exactly two collinear constrained edges with
 `v` between their other endpoints; with a hierarchy, `v` is not an endpoint
 of a constraint. Only `Plane_space` is supported.
 */
-CGAL_ITR_TEMPLATE void remove(CGAL_ITR_V v, CGAL_ITR& tr)
+template <class Tr> void remove(typename Tr::vertex_descriptor v, Tr& tr)
 {
-  static_assert(Space::has_infinite_vertex, "remove() is implemented for Plane_space");
-  using V = CGAL_ITR_V;
+  static_assert(Tr::Space_type::has_infinite_vertex, "remove() is implemented for Plane_space");
+  using V = typename Tr::vertex_descriptor;
   auto& tds = tr.tds();
   auto& var = tr.variant();
   CGAL_precondition(!is_infinite(v, tr) && tds.has_valid_index(v) && !tds.is_removed(v));
@@ -1610,7 +1598,7 @@ CGAL_ITR_TEMPLATE void remove(CGAL_ITR_V v, CGAL_ITR& tr)
 
   const auto merge = var.before_removal(v, tr);
   const std::vector<V> hidden = var.extract_hidden_around(v, tr);
-  std::vector<ITR_internal::Vertex_pair<CGAL_ITR>> new_edges;
+  std::vector<ITR_internal::Vertex_pair<Tr>> new_edges;
 
   const int dim = dimension(tds);
   if(dim == 2 && !ITR_internal::removal_lowers_dimension(v, tr)) {
@@ -1625,18 +1613,18 @@ CGAL_ITR_TEMPLATE void remove(CGAL_ITR_V v, CGAL_ITR& tr)
   }
 
   // the hidden vertices around v, with their index: hidden again or visible
-  CGAL_ITR_F hint;
+  typename Tr::face_descriptor hint;
   for(V h : hidden) {
-    const typename CGAL_ITR::Point p = point(h, tr);
+    const typename Tr::Point p = point(h, tr);
     ITR_internal::insert_at(p, locate(p, tr, hint), tr, h);
-    if(face(h, tr) != CGAL_ITR::null_face()) hint = face(h, tr);
+    if(face(h, tr) != Tr::null_face()) hint = face(h, tr);
   }
   var.after_removal(merge, tr);
 }
 
 /// Removes the vertices of the range `[first, last)`.
-template <class VertexIterator, class GT, class TDS, class Variant, class Space>
-void remove(VertexIterator first, VertexIterator last, CGAL_ITR& tr)
+template <class VertexIterator, class Tr>
+void remove(VertexIterator first, VertexIterator last, Tr& tr)
 {
   for(; first != last; ++first) remove(*first, tr);
 }
@@ -1651,8 +1639,13 @@ finite faces are counterclockwise in their frames, and the invariants of the
 space (convex hull in the plane, offsets on the torus) and of the variant
 (hidden and constrained elements).
 */
-CGAL_ITR_TEMPLATE bool is_valid(const CGAL_ITR& tr, bool verbose = false)
+// Not `template <class Tr>`: `CGAL::is_valid(const T&)` of <CGAL/utils.h>
+// would make `is_valid(tr)` ambiguous.
+template <class GT, class TDS, class Variant, class Space>
+bool is_valid(const Indexed_triangulation_2<GT, TDS, Variant, Space>& tr, bool verbose = false)
 {
+  using Tr = Indexed_triangulation_2<GT, TDS, Variant, Space>;
+  CGAL_USE_TYPE(Tr);
   const auto& tds = tr.tds();
   if(!is_valid(tds, verbose, tr.space().euler_characteristic())) return false;
 
@@ -1671,7 +1664,7 @@ Checks the empty circle property locally on every edge between two finite
 faces which is not constrained. Local Delaunay implies global Delaunay;
 for constrained variants, this is the constrained Delaunay property.
 */
-CGAL_ITR_TEMPLATE bool is_delaunay(const CGAL_ITR& tr, bool verbose = false)
+template <class Tr> bool is_delaunay(const Tr& tr, bool verbose = false)
 {
   if(dimension(tr) < 2) return true;
   for(auto f : faces(tr))
@@ -1688,12 +1681,6 @@ CGAL_ITR_TEMPLATE bool is_delaunay(const CGAL_ITR& tr, bool verbose = false)
 /// @}
 
 /// \cond SKIP_IN_MANUAL
-#undef CGAL_ITR_TEMPLATE
-#undef CGAL_ITR
-#undef CGAL_ITR_V
-#undef CGAL_ITR_F
-#undef CGAL_ITR_H
-#undef CGAL_ITR_E
 /// \endcond
 
 } // namespace CGAL

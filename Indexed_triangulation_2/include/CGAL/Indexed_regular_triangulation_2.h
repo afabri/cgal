@@ -419,10 +419,9 @@ using Indexed_regular_triangulation_2 =
 /// @{
 
 /// The hidden vertices of a regular triangulation.
-template <class GT, class TDS, class Space>
-auto hidden_vertices(const Indexed_triangulation_2<GT, TDS, Regular_triangulation_variant<TDS>, Space>& tr)
+template <class Tr>
+auto hidden_vertices(const Tr& tr)
 {
-  using Tr = Indexed_triangulation_2<GT, TDS, Regular_triangulation_variant<TDS>, Space>;
   struct Is_hidden {
     const Tr* tr = nullptr;
     bool operator()(typename Tr::vertex_descriptor v) const { return tr->variant().is_hidden(v, *tr); }
@@ -433,18 +432,18 @@ auto hidden_vertices(const Indexed_triangulation_2<GT, TDS, Regular_triangulatio
 }
 
 /// The hidden vertices whose points are in the face `f`.
-template <class GT, class TDS, class Space>
-std::vector<typename boost::graph_traits<TDS>::vertex_descriptor>
-hidden_vertices(typename boost::graph_traits<TDS>::face_descriptor f,
-                const Indexed_triangulation_2<GT, TDS, Regular_triangulation_variant<TDS>, Space>& tr)
+template <class Tr>
+std::vector<typename Tr::vertex_descriptor>
+hidden_vertices(typename Tr::face_descriptor f,
+                const Tr& tr)
 { return tr.variant().hidden_in(f); }
 
 /// The face in whose list the hidden vertex `v` is.
 /// \pre `is_hidden(v, tr)`
-template <class GT, class TDS, class Space>
-typename boost::graph_traits<TDS>::face_descriptor
-hiding_face(typename boost::graph_traits<TDS>::vertex_descriptor v,
-            const Indexed_triangulation_2<GT, TDS, Regular_triangulation_variant<TDS>, Space>& tr)
+template <class Tr>
+typename Tr::face_descriptor
+hiding_face(typename Tr::vertex_descriptor v,
+            const Tr& tr)
 { return tr.variant().hiding_face(v); }
 /// @}
 
@@ -458,8 +457,8 @@ on the lower hull, and no hidden vertex is above the lower hull. Together
 with `is_valid()`, this implies that the triangulation is the regular
 triangulation of all its points.
 */
-template <class GT, class TDS, class Space>
-bool is_regular(const Indexed_triangulation_2<GT, TDS, Regular_triangulation_variant<TDS>, Space>& tr,
+template <class Tr>
+bool is_regular(const Tr& tr,
                 bool verbose = false)
 {
   const auto& tds = tr.tds();

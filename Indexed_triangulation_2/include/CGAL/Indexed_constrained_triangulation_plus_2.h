@@ -147,6 +147,18 @@ public:
 
   // --- constraints -------------------------------------------------------------------
 
+  // insert_constraint(va, vb, tr): the id of the new constraint
+  template <class Tr>
+  Constraint_id insert_constraint(V va, V vb, Tr& tr)
+  {
+    const Constraint_id cid = new_constraint();
+    append(cid, va);
+    std::vector<V> chain;
+    ICT_internal::insert_segment(va, vb, tr, chain);
+    for(V w : chain) append(cid, w);
+    return cid;
+  }
+
   Constraint_id new_constraint()
   {
     polylines_.push_back(Polyline{ NIL, NIL, true });
@@ -280,39 +292,10 @@ using Indexed_constrained_Delaunay_triangulation_plus_2 =
                           Plane_space>;
 
 /// \cond SKIP_IN_MANUAL
-#define CGAL_ITR_PLUS template <class GT, class TDS, class Base, class Space>
-#define CGAL_TR_PLUS Indexed_triangulation_2<GT, TDS, Constraint_hierarchy<Base>, Space>
 /// \endcond
 
 /// \addtogroup PkgIndexedTriangulation2Constraints
 /// @{
-
-/*!
-Inserts the constraint between the vertices `va` and `vb` and returns its id.
-The constraint is split at the vertices on it and, depending on the
-intersection tag, at its intersections with other constraints.
-*/
-CGAL_ITR_PLUS Constraint_id
-insert_constraint(typename boost::graph_traits<TDS>::vertex_descriptor va,
-                  typename boost::graph_traits<TDS>::vertex_descriptor vb, CGAL_TR_PLUS& tr)
-{
-  auto& h = tr.variant();
-  const Constraint_id cid = h.new_constraint();
-  h.append(cid, va);
-  std::vector<typename boost::graph_traits<TDS>::vertex_descriptor> chain;
-  ICT_internal::insert_segment(va, vb, tr, chain);
-  for(auto w : chain) h.append(cid, w);
-  return cid;
-}
-
-/// Inserts the points `p` and `q` and the constraint between them; returns its id.
-CGAL_ITR_PLUS Constraint_id
-insert_constraint(const typename CGAL_TR_PLUS::Point& p, const typename CGAL_TR_PLUS::Point& q, CGAL_TR_PLUS& tr)
-{
-  const auto va = insert(p, tr);
-  const auto vb = insert(q, tr, face(va, tr));
-  return insert_constraint(va, vb, tr);
-}
 
 /*!
 Inserts the polyline through the points of `[first, last)` as one constraint,
@@ -320,11 +303,11 @@ closed if `closed` is `true`, and returns its id. Its segments may overlap or
 intersect other constraints, and each other, as the intersection tag allows.
 (`Constrained_triangulation_plus_2` names this function `insert_constraint()`.)
 */
-template <class PointIterator, class GT, class TDS, class Base, class Space>
-Constraint_id insert_polyline_constraint(PointIterator first, PointIterator last, CGAL_TR_PLUS& tr,
+template <class PointIterator, class Tr>
+Constraint_id insert_polyline_constraint(PointIterator first, PointIterator last, Tr& tr,
                                          bool closed = false)
 {
-  using V = typename boost::graph_traits<TDS>::vertex_descriptor;
+  using V = typename Tr::vertex_descriptor;
   auto& h = tr.variant();
   const Constraint_id cid = h.new_constraint();
   if(first == last) return cid;
@@ -351,57 +334,54 @@ through are no longer constrained; in a constrained Delaunay triangulation,
 the constrained Delaunay property is restored around them. The vertices of
 the constraint stay.
 */
-CGAL_ITR_PLUS void remove_constraint(Constraint_id cid, CGAL_TR_PLUS& tr)
+template <class Tr> void remove_constraint(Constraint_id cid, Tr& tr)
 {
-  using Tr = CGAL_TR_PLUS;
   const auto freed = tr.variant().remove(cid);
   for(auto [u, w] : freed) {
-    const auto e = Constraint_hierarchy<Base>::find_any_edge(u, w, tr);
+    const auto e = Tr::Variant_tag::find_any_edge(u, w, tr);
     CGAL_assertion(e.has_value());
     tr.variant().set_constrained(e->first, e->second, false, tr);
   }
-  if constexpr(Base::is_Delaunay)
+  if constexpr(Tr::Variant_tag::is_Delaunay)
     if(dimension(tr) == 2)
       ICT_internal::restore_delaunay(std::vector<ICT_internal::Edge_vertices<Tr>>(freed.begin(), freed.end()), tr);
 }
 
 /// The ids of the constraints, in insertion order.
-CGAL_ITR_PLUS std::vector<Constraint_id> constraints(const CGAL_TR_PLUS& tr)
+template <class Tr> std::vector<Constraint_id> constraints(const Tr& tr)
 { return tr.variant().constraints(); }
 
 /// The number of constraints.
-CGAL_ITR_PLUS std::size_t number_of_constraints(const CGAL_TR_PLUS& tr)
+template <class Tr> std::size_t number_of_constraints(const Tr& tr)
 { return tr.variant().constraints().size(); }
 
 /// The vertices of the constraint `cid`, in order: its input points, the
 /// vertices lying on it, and its intersections with other constraints.
-CGAL_ITR_PLUS std::vector<typename boost::graph_traits<TDS>::vertex_descriptor>
-vertices_in_constraint(Constraint_id cid, const CGAL_TR_PLUS& tr)
+template <class Tr> std::vector<typename Tr::vertex_descriptor>
+vertices_in_constraint(Constraint_id cid, const Tr& tr)
 { return tr.variant().vertices(cid); }
 
 /// The constraints going through the subconstraint `(va, vb)`, with
 /// multiplicity (a closed or self-overlapping constraint may go through it several times).
-CGAL_ITR_PLUS std::vector<Constraint_id>
-enclosing_constraints(typename boost::graph_traits<TDS>::vertex_descriptor va,
-                      typename boost::graph_traits<TDS>::vertex_descriptor vb, const CGAL_TR_PLUS& tr)
+template <class Tr> std::vector<Constraint_id>
+enclosing_constraints(typename Tr::vertex_descriptor va,
+                      typename Tr::vertex_descriptor vb, const Tr& tr)
 { return tr.variant().enclosing(va, vb); }
 
 /// The number of constraints going through the subconstraint `(va, vb)`.
-CGAL_ITR_PLUS std::size_t
-number_of_enclosing_constraints(typename boost::graph_traits<TDS>::vertex_descriptor va,
-                                typename boost::graph_traits<TDS>::vertex_descriptor vb, const CGAL_TR_PLUS& tr)
+template <class Tr> std::size_t
+number_of_enclosing_constraints(typename Tr::vertex_descriptor va,
+                                typename Tr::vertex_descriptor vb, const Tr& tr)
 { return tr.variant().enclosing(va, vb).size(); }
 
 /// The subconstraints, each one once, as pairs of vertices.
-CGAL_ITR_PLUS std::vector<std::pair<typename boost::graph_traits<TDS>::vertex_descriptor,
-                                    typename boost::graph_traits<TDS>::vertex_descriptor>>
-subconstraints(const CGAL_TR_PLUS& tr)
+template <class Tr> std::vector<std::pair<typename Tr::vertex_descriptor,
+                                    typename Tr::vertex_descriptor>>
+subconstraints(const Tr& tr)
 { return tr.variant().subconstraints(); }
 /// @}
 
 /// \cond SKIP_IN_MANUAL
-#undef CGAL_ITR_PLUS
-#undef CGAL_TR_PLUS
 /// \endcond
 
 } // namespace CGAL

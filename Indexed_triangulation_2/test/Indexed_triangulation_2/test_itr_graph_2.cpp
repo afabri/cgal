@@ -10,6 +10,16 @@
 #include <CGAL/boost/graph/iterator.h>
 #include "test_itr_utilities.h"
 
+// Other models of the graph concepts in the same translation unit: the free
+// functions of the package are function templates on `Tr`, and must not take
+// over the ones of the other models.
+#include <CGAL/Surface_mesh.h>
+#include <CGAL/Polyhedron_3.h>
+#include <CGAL/boost/graph/graph_traits_Polyhedron_3.h>
+#include <CGAL/Delaunay_triangulation_2.h>
+#include <CGAL/boost/graph/graph_traits_Delaunay_triangulation_2.h>
+#include <CGAL/boost/graph/generators.h>
+
 #include <boost/concept/assert.hpp>
 #include <boost/graph/kruskal_min_spanning_tree.hpp>
 #include <boost/property_map/property_map.hpp>
@@ -172,8 +182,48 @@ void check_emst(const T& tr)
   CHECK(std::abs(total - prim) <= 1e-9 * (1 + prim));
 }
 
+// Generic code on any model: the calls must resolve to the functions of `G`.
+template <class G>
+std::size_t use_bgl(const G& g, bool incidence = true)
+{
+  std::size_t n = 0;
+  for(auto v : vertices(g)) {
+    CHECK(get(get(CGAL::vertex_point, g), v) == get(get(CGAL::vertex_point, g), v));
+    // main's Triangulation_2 adapter reaches infinite edges around hull vertices
+    if(!incidence) continue;
+    n += degree(v, g);
+    for(auto e : out_edges(v, g)) { CHECK(source(e, g) == v); CHECK(edge(v, target(e, g), g).second); }
+    for(auto w : CGAL::vertices_around_target(v, g)) CHECK(halfedge(w, v, g).second);
+  }
+  for(auto h : halfedges(g))
+    CHECK(target(opposite(h, g), g) == source(h, g) && next(prev(h, g), g) == h);
+  for(auto f : faces(g)) { CHECK(face(halfedge(f, g), g) == f); ++n; }
+  CHECK(CGAL::is_valid_polygon_mesh(g));
+  return n;
+}
+
 int main()
 {
+  // other models next to ours
+  {
+    CGAL::Surface_mesh<Point> sm;
+    CGAL::make_tetrahedron(Point(0, 0), Point(1, 0), Point(0, 1), Point(1, 1), sm);
+    CHECK(use_bgl(sm) == 12 + 4);
+    CGAL::Polyhedron_3<CGAL::Simple_cartesian<double>> poly;
+    using P3 = CGAL::Simple_cartesian<double>::Point_3;
+    CGAL::make_tetrahedron(P3(0, 0, 0), P3(1, 0, 0), P3(0, 1, 0), P3(0, 0, 1), poly);
+    CHECK(use_bgl(poly) == 12 + 4);
+    CGAL::Delaunay_triangulation_2<K> old_dt;
+    DT dt;
+    for(const Point& p : { Point(0, 0), Point(4, 0), Point(0, 4), Point(4, 4), Point(1, 2) }) {
+      old_dt.insert(p);
+      insert(p, dt);
+    }
+    CHECK(use_bgl(old_dt, false) == use_bgl(dt, false));
+    CHECK(use_bgl(dt) > use_bgl(dt, false));
+    std::cout << "other models ok\n";
+  }
+
   check_concepts<TDS>();
   check_concepts<DT>();
   check_concepts<RT>();

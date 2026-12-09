@@ -861,9 +861,9 @@ vertices_around_vertex(Vertex_index v, const Indexed_triangulation_data_structur
 ///
 /// The functions below are the ones a model of the graph concepts provides;
 /// circulation around a vertex or a face (`halfedges_around_target()`,
-/// `faces_around_target()`, `vertices_around_target()`, ...) and the other
-/// higher-level functions come from the BGL package, written once for all
-/// models.
+/// `faces_around_target()`, `vertices_around_target()`, ...),
+/// `adjacent_vertices()` and the other higher-level functions come from the
+/// BGL package, written once for all models.
 /// @{
 
 /// The source of `h`: `vertex(h.face(), ccw(h.index()))`.
@@ -1117,14 +1117,6 @@ in_edges_of(typename boost::graph_traits<G>::vertex_descriptor v, const G& g)
   return make_range(In_edge_iterator<G>(h, g), In_edge_iterator<G>(h, g, 1));
 }
 
-template <class G>
-Iterator_range<Vertex_around_target_iterator<G>>
-adjacent_vertices_of(typename boost::graph_traits<G>::vertex_descriptor v, const G& g)
-{
-  const auto h = halfedge(v, g);
-  using I = Vertex_around_target_iterator<G>;
-  return make_range(I(h, g), I(h, g, 1));
-}
 
 } // namespace ITDS_2_internal
 /// \endcond
@@ -1166,11 +1158,6 @@ inline Iterator_range<Out_edge_iterator<ITDS_2>> out_edges(ITDS_2::Vertex_index 
 inline Iterator_range<In_edge_iterator<ITDS_2>> in_edges(ITDS_2::Vertex_index v, const ITDS_2& tds)
 { return ITDS_2_internal::in_edges_of(v, tds); }
 
-/// The vertices adjacent to `v`.
-/// \pre `dimension(tds) == 2`
-inline Iterator_range<Vertex_around_target_iterator<ITDS_2>>
-adjacent_vertices(ITDS_2::Vertex_index v, const ITDS_2& tds)
-{ return ITDS_2_internal::adjacent_vertices_of(v, tds); }
 /// @}
 
 /// \cond SKIP_IN_MANUAL
