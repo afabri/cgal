@@ -428,7 +428,7 @@ void insert_segment(typename Tr::vertex_descriptor a, typename Tr::vertex_descri
 {
   using V = typename Tr::vertex_descriptor;
   using F = typename Tr::face_descriptor;
-  using Itag = typename Tr::Variant_tag::Intersection_tag;
+  using Itag = typename Tr::Variant_type::Intersection_tag;
   using ITR_internal::orientation;
   auto& tds = tr.tds();
   auto& var = tr.variant();
@@ -543,7 +543,7 @@ void insert_segment(typename Tr::vertex_descriptor a, typename Tr::vertex_descri
     CGAL_assertion(e.has_value());
     var.set_constrained(e->first, e->second, true, tr);
     chain.push_back(target);
-    if constexpr(Tr::Variant_tag::is_Delaunay) restore_delaunay(created, tr);
+    if constexpr(Tr::Variant_type::is_Delaunay) restore_delaunay(created, tr);
     a = target;
   }
 }
@@ -572,7 +572,7 @@ template <class Tr>
 auto insert_constraint(typename Tr::vertex_descriptor va,
                        typename Tr::vertex_descriptor vb, Tr& tr)
 {
-  static_assert(Tr::Variant_tag::is_constrained_variant, "insert_constraint() needs a constrained variant");
+  static_assert(Tr::Variant_type::is_constrained_variant, "insert_constraint() needs a constrained variant");
   return tr.variant().insert_constraint(va, vb, tr);
 }
 
@@ -599,13 +599,13 @@ template <class Tr>
 void remove_constrained_edge(typename Tr::edge_descriptor e,
                              Tr& tr)
 {
-  static_assert(!Tr::Variant_tag::has_hierarchy, "with a constraint hierarchy, remove constraints by id");
+  static_assert(!Tr::Variant_type::has_hierarchy, "with a constraint hierarchy, remove constraints by id");
   const auto f = e.halfedge().face();
   const int i = e.halfedge().index();
   const auto u = vertex(f, (dimension(tr) == 1) ? 0 : ccw(i), tr);
   const auto w = vertex(f, (dimension(tr) == 1) ? 1 : cw(i), tr);
   tr.variant().set_constrained(f, i, false, tr);
-  if constexpr(Tr::Variant_tag::is_Delaunay)
+  if constexpr(Tr::Variant_type::is_Delaunay)
     if(dimension(tr) == 2)
       ICT_internal::restore_delaunay(std::vector<ICT_internal::Edge_vertices<Tr>>{ { u, w } }, tr);
 }
@@ -624,7 +624,7 @@ void remove_constraint(typename Tr::vertex_descriptor va,
                        typename Tr::vertex_descriptor vb,
                        Tr& tr)
 {
-  static_assert(Tr::Variant_tag::is_constrained_variant && !Tr::Variant_tag::has_hierarchy,
+  static_assert(Tr::Variant_type::is_constrained_variant && !Tr::Variant_type::has_hierarchy,
                 "with a constraint hierarchy, remove constraints by id");
   std::vector<ICT_internal::Edge_vertices<Tr>> freed;
   for(auto cur = va; cur != vb; ) {
@@ -641,7 +641,7 @@ void remove_constraint(typename Tr::vertex_descriptor va,
     CGAL_precondition_msg(found, "no constrained edge from va towards vb");
     if(!found) return;
   }
-  if constexpr(Tr::Variant_tag::is_Delaunay)
+  if constexpr(Tr::Variant_type::is_Delaunay)
     if(dimension(tr) == 2) ITR_internal::lawson_flips(freed, tr);
 }
 
@@ -675,14 +675,14 @@ template <class Tr>
 void remove_incident_constraints(typename Tr::vertex_descriptor v,
                                  Tr& tr)
 {
-  static_assert(Tr::Variant_tag::is_constrained_variant && !Tr::Variant_tag::has_hierarchy,
+  static_assert(Tr::Variant_type::is_constrained_variant && !Tr::Variant_type::has_hierarchy,
                 "with a constraint hierarchy, remove constraints by id");
   std::vector<ICT_internal::Edge_vertices<Tr>> freed;
   for(const auto& [f, i, w] : ICT_internal::incident_constrained(v, tr)) {
     tr.variant().set_constrained(f, i, false, tr);
     freed.push_back({ v, w });
   }
-  if constexpr(Tr::Variant_tag::is_Delaunay)
+  if constexpr(Tr::Variant_type::is_Delaunay)
     if(dimension(tr) == 2) ITR_internal::lawson_flips(freed, tr);
 }
 

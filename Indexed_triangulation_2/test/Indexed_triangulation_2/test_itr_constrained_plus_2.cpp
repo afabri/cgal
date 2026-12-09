@@ -43,7 +43,7 @@ void check(const CDTP& tr, const std::vector<Input>& inputs)
       // no vertex strictly between two consecutive vertices of the constraint
       for(auto w : vertices(tr))
         if(w != vs[i] && w != vs[i + 1]) CHECK(!(on_segment(p, q, point(w, tr))));
-      const auto e = CDTP::Variant_tag::find_any_edge(vs[i], vs[i + 1], tr);
+      const auto e = CDTP::Variant_type::find_any_edge(vs[i], vs[i + 1], tr);
       CHECK(e && is_constrained(e->first, e->second, tr));
       ++count[std::minmax(vs[i], vs[i + 1])];
     }

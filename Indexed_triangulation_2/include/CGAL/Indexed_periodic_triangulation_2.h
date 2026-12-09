@@ -310,7 +310,7 @@ A triangulation of points of the flat torus, without flip criterion.
 */
 template <class GT, class TDS = Indexed_triangulation_data_structure_2>
 using Indexed_periodic_triangulation_2 =
-  Indexed_triangulation_2<GT, TDS, Basic_triangulation_tag, Flat_torus_space<typename GT::FT, TDS>>;
+  Indexed_triangulation_2<GT, TDS, Basic_triangulation_variant, Flat_torus_space<typename GT::FT, TDS>>;
 
 /*!
 \ingroup PkgIndexedTriangulation2Classes
@@ -319,7 +319,7 @@ domain: `Indexed_periodic_Delaunay_triangulation_2<GT> pdt(GT(), Flat_torus_spac
 */
 template <class GT, class TDS = Indexed_triangulation_data_structure_2>
 using Indexed_periodic_Delaunay_triangulation_2 =
-  Indexed_triangulation_2<GT, TDS, Delaunay_triangulation_tag, Flat_torus_space<typename GT::FT, TDS>>;
+  Indexed_triangulation_2<GT, TDS, Delaunay_triangulation_variant, Flat_torus_space<typename GT::FT, TDS>>;
 
 } // namespace CGAL
 

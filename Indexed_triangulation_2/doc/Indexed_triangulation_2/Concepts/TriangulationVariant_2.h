@@ -13,8 +13,8 @@ In the member functions, `Tr` is the triangulation type, `V` and `F` its
 vertex and face descriptors.
 
 \cgalHasModelsBegin
-\cgalHasModels{CGAL::Basic_triangulation_tag}
-\cgalHasModels{CGAL::Delaunay_triangulation_tag}
+\cgalHasModels{CGAL::Basic_triangulation_variant}
+\cgalHasModels{CGAL::Delaunay_triangulation_variant}
 \cgalHasModels{CGAL::Regular_triangulation_variant}
 \cgalHasModels{CGAL::Constrained_triangulation_variant}
 \cgalHasModels{CGAL::Constrained_Delaunay_triangulation_variant}

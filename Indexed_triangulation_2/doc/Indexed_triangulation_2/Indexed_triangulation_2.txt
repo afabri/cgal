@@ -195,13 +195,13 @@ that the caller takes care of them.
 
 | Alias | Variant | Space |
 | :---- | :------ | :---- |
-| `Indexed_Delaunay_triangulation_2<GT>` | `Delaunay_triangulation_tag` | `Plane_space` |
+| `Indexed_Delaunay_triangulation_2<GT>` | `Delaunay_triangulation_variant` | `Plane_space` |
 | `Indexed_regular_triangulation_2<GT>` | `Regular_triangulation_variant` | `Plane_space` |
 | `Indexed_constrained_triangulation_2<GT, Itag>` | `Constrained_triangulation_variant` | `Plane_space` |
 | `Indexed_constrained_Delaunay_triangulation_2<GT, Itag>` | `Constrained_Delaunay_triangulation_variant` | `Plane_space` |
 | `Indexed_constrained_Delaunay_triangulation_plus_2<GT, Itag>` | `Constraint_hierarchy` | `Plane_space` |
-| `Indexed_periodic_triangulation_2<GT>` | `Basic_triangulation_tag` | `Flat_torus_space` |
-| `Indexed_periodic_Delaunay_triangulation_2<GT>` | `Delaunay_triangulation_tag` | `Flat_torus_space` |
+| `Indexed_periodic_triangulation_2<GT>` | `Basic_triangulation_variant` | `Flat_torus_space` |
+| `Indexed_periodic_Delaunay_triangulation_2<GT>` | `Delaunay_triangulation_variant` | `Flat_torus_space` |
 
 \subsection ITR2_Triangulation_Infinite Finite Vertices and the Infinite Vertex
 

@@ -125,8 +125,8 @@ constrained, constrained with a hierarchy of polyline constraints).}
 
 \cgalCRPSection{Variants}
 - `CGAL::Triangulation_variant_base`
-- `CGAL::Basic_triangulation_tag`
-- `CGAL::Delaunay_triangulation_tag`
+- `CGAL::Basic_triangulation_variant`
+- `CGAL::Delaunay_triangulation_variant`
 - `CGAL::Regular_triangulation_variant<TDS>`
 - `CGAL::Constrained_triangulation_variant<Itag,TDS,Delaunay>`
 - `CGAL::Constrained_Delaunay_triangulation_variant<Itag,TDS>`

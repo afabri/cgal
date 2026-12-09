@@ -338,11 +338,11 @@ template <class Tr> void remove_constraint(Constraint_id cid, Tr& tr)
 {
   const auto freed = tr.variant().remove(cid);
   for(auto [u, w] : freed) {
-    const auto e = Tr::Variant_tag::find_any_edge(u, w, tr);
+    const auto e = Tr::Variant_type::find_any_edge(u, w, tr);
     CGAL_assertion(e.has_value());
     tr.variant().set_constrained(e->first, e->second, false, tr);
   }
-  if constexpr(Tr::Variant_tag::is_Delaunay)
+  if constexpr(Tr::Variant_type::is_Delaunay)
     if(dimension(tr) == 2)
       ICT_internal::restore_delaunay(std::vector<ICT_internal::Edge_vertices<Tr>>(freed.begin(), freed.end()), tr);
 }

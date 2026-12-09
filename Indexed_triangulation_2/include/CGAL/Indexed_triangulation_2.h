@@ -330,7 +330,7 @@ the space (convexity of the convex hull in the plane) are performed.
 
 \cgalModels{TriangulationVariant_2}
 */
-struct Basic_triangulation_tag : Triangulation_variant_base {};
+struct Basic_triangulation_variant : Triangulation_variant_base {};
 
 /*!
 \ingroup PkgIndexedTriangulation2Variants
@@ -342,7 +342,7 @@ Requires `GT` to be a model of `IndexedDelaunayTriangulationTraits_2`.
 
 \cgalModels{TriangulationVariant_2}
 */
-struct Delaunay_triangulation_tag : Triangulation_variant_base
+struct Delaunay_triangulation_variant : Triangulation_variant_base
 {
   /// \cond SKIP_IN_MANUAL
   // removal: an ear is Delaunay if no other vertex of the hole is in its circle
@@ -434,7 +434,7 @@ public:
   std::size_t count_finite_vertices(const Tr& tr) const
   {
     std::size_t isolated = 0;
-    if constexpr(Tr::Variant_tag::has_hidden_vertices)
+    if constexpr(Tr::Variant_type::has_hidden_vertices)
       for(auto v : vertices(tr.tds())) isolated += tr.variant().is_hidden(v, tr) ? 1 : 0;
     return std::size_t(tr.tds().number_of_vertices()) - 1 - isolated;
   }
@@ -631,7 +631,7 @@ The two policies are orthogonal:
 - the **space** (`Plane_space`, `Flat_torus_space`) is everything that
   depends on the domain: infinite elements, frames, point location at the
   boundary, topology;
-- the **variant** (`Basic_triangulation_tag`, `Delaunay_triangulation_tag`,
+- the **variant** (`Basic_triangulation_variant`, `Delaunay_triangulation_variant`,
   `Regular_triangulation_variant`, `Constrained_triangulation_variant`,
   `Constrained_Delaunay_triangulation_variant`, `Constraint_hierarchy`) is
   everything that depends on the kind of triangulation: the type of the
@@ -658,7 +658,7 @@ The class is a model of the graph concepts of the \ref PkgBGL "CGAL BGL package"
 */
 template <class GT,
           class TDS = Indexed_triangulation_data_structure_2,
-          class Variant = Basic_triangulation_tag,
+          class Variant = Basic_triangulation_variant,
           class Space = Plane_space>
 class Indexed_triangulation_2
 {
@@ -673,7 +673,7 @@ public:
   /// The triangulation data structure.
   using Triangulation_data_structure = TDS;
   /// The variant.
-  using Variant_tag = Variant;
+  using Variant_type = Variant;
   /// The space.
   using Space_type = Space;
   /// The type of the points stored at the vertices: `GT::Point_2`, or `GT::Weighted_point_2` for regular triangulations.
@@ -814,7 +814,7 @@ The Delaunay triangulation of points in the plane.
 */
 template <class GT, class TDS = Indexed_triangulation_data_structure_2>
 using Indexed_Delaunay_triangulation_2 =
-  Indexed_triangulation_2<GT, TDS, Delaunay_triangulation_tag, Plane_space>;
+  Indexed_triangulation_2<GT, TDS, Delaunay_triangulation_variant, Plane_space>;
 
 } // namespace CGAL
 
@@ -1030,7 +1030,7 @@ template <class Tr>
 Iterator_range<typename boost::graph_traits<Tr>::vertex_iterator> vertices(const Tr& tr)
 {
   const auto r = tr.space().finite_vertex_range(tr);
-  if constexpr(Tr::Variant_tag::has_hidden_vertices) {
+  if constexpr(Tr::Variant_type::has_hidden_vertices) {
     const ITR_internal::Is_visible_vertex<Tr> pred{ &tr };
     return make_range(boost::make_filter_iterator(pred, r.begin(), r.end()),
                       boost::make_filter_iterator(pred, r.end(), r.end()));
