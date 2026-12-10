@@ -14,6 +14,9 @@
 
 #include <CGAL/Indexed_triangulation_data_structure_2.h>
 #include <CGAL/Triangulation_structural_filtering_traits.h>
+#include <CGAL/spatial_sort.h>
+#include <CGAL/Spatial_sort_traits_adapter_2.h>
+#include <boost/property_map/function_property_map.hpp>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <CGAL/enum.h>
 #include <CGAL/use.h>
@@ -336,6 +339,12 @@ struct Triangulation_variant_base
   /// `true` if some vertices can be hidden (regular triangulations).
   static constexpr bool has_hidden_vertices = false;
 
+  /// `true` if inserting a range of points may change their order, sorting
+  /// them along a space-filling curve: when the result does not depend on the
+  /// order of insertion, as for Delaunay, regular and constrained
+  /// triangulations.
+  static constexpr bool sort_range_insertion = true;
+
   /// \cond SKIP_IN_MANUAL
   template <class Tr> void initialize(Tr&) {}
   template <class Tr> void attach(Tr&) {}
@@ -404,7 +413,11 @@ the space (convexity of the convex hull in the plane) are performed.
 
 \cgalModels{TriangulationVariant_2}
 */
-struct Basic_triangulation_variant : Triangulation_variant_base {};
+struct Basic_triangulation_variant : Triangulation_variant_base
+{
+  /// The order of insertion determines the triangulation: it is kept.
+  static constexpr bool sort_range_insertion = false;
+};
 
 /*!
 \ingroup PkgIndexedTriangulation2Variants
@@ -1458,19 +1471,51 @@ insert(const typename Tr::Point& p, Tr& tr, typename Tr::face_descriptor hint = 
 { return insert(p, locate(p, tr, hint), tr); }
 
 /*!
-Inserts the points of the range `[first, last)`, each one located from the
-vertex of the previous one, and returns the number of new vertices (hidden
-ones included).
+Inserts the points of the range `[first, last)` and returns the number of new
+vertices (hidden ones included).
+
+As for the triangulations of \ref PkgTriangulation2, the points are first
+sorted with `CGAL::spatial_sort()`, unless the variant keeps the order of
+insertion (`Variant::sort_range_insertion` is `false`, as for
+`Basic_triangulation_variant`, whose triangulation depends on that order).
+Each point is then located from the vertex of the previous one, so that the
+walks are short. The points are sorted on their bare points, the weighted
+points of a regular triangulation included.
+
+\tparam InputIterator an input iterator with value type `Tr::Point`
 */
 template <class InputIterator, class Tr>
 std::size_t insert(InputIterator first, InputIterator last, Tr& tr)
 {
+  using Point = typename Tr::Point;
+  using GT = typename Tr::Geom_traits;
   const std::size_t n = tr.tds().number_of_vertices();
-  typename boost::graph_traits<Tr>::face_descriptor hint;
-  for(; first != last; ++first) {
-    const auto v = insert(*first, tr, hint);
-    const auto f = face(v, tr);
-    if(f != Tr::null_face()) hint = f;
+
+  auto insert_all = [&tr](auto begin, auto end) {
+    typename boost::graph_traits<Tr>::face_descriptor hint;
+    for(; begin != end; ++begin) {
+      const auto v = insert(*begin, tr, hint);
+      const auto f = face(v, tr);
+      if(f != Tr::null_face()) hint = f;
+    }
+  };
+
+  if constexpr(Tr::Variant_type::sort_range_insertion) {
+    std::vector<Point> points(first, last);
+    if constexpr(std::is_same_v<Point, typename GT::Point_2>) {
+      spatial_sort(points.begin(), points.end(), tr.geom_traits());
+    } else {
+      // weighted points: sorted on their bare points
+      using Construct_point = typename GT::Construct_point_2;
+      using Bare = std::decay_t<decltype(std::declval<const Construct_point&>()(std::declval<const Point&>()))>;
+      using Pmap = boost::function_property_map<Construct_point, Point, Bare>;
+      using Sort_traits = Spatial_sort_traits_adapter_2<GT, Pmap>;
+      spatial_sort(points.begin(), points.end(),
+                   Sort_traits(Pmap(tr.geom_traits().construct_point_2_object()), tr.geom_traits()));
+    }
+    insert_all(points.cbegin(), points.cend());
+  } else {
+    insert_all(first, last);
   }
   return std::size_t(tr.tds().number_of_vertices()) - n;
 }

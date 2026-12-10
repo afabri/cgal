@@ -33,6 +33,10 @@ public:
   template <class GT> using Point = unspecified_type;
   /// Whether some vertices can be hidden.
   static constexpr bool has_hidden_vertices;
+  /// `true` if the insertion of a range of points may sort them along a
+  /// space-filling curve: when the triangulation does not depend on the
+  /// order of insertion.
+  static constexpr bool sort_range_insertion;
   /// @}
 
   /// \name Data
