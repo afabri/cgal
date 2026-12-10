@@ -102,7 +102,7 @@ bool equal(const Tr& tr, const P& p, const P& q)
 { return compare_xy(tr, p, q) == EQUAL; }
 
 template <class Tr>
-typename Tr::face_descriptor any_finite_face(const Tr& tr)
+typename boost::graph_traits<Tr>::face_descriptor any_finite_face(const Tr& tr)
 {
   for(auto f : faces(tr.tds()))
     if(!is_infinite(f, tr)) return f;
@@ -113,7 +113,7 @@ template <class Tr>
 struct Is_finite_face
 {
   const Tr* tr = nullptr;
-  bool operator()(typename Tr::face_descriptor f) const { return !is_infinite(f, *tr); }
+  bool operator()(typename boost::graph_traits<Tr>::face_descriptor f) const { return !is_infinite(f, *tr); }
 };
 
 // A halfedge or edge of the data structure whose two vertices are finite:
@@ -131,7 +131,7 @@ template <class Tr>
 struct Is_visible_vertex
 {
   const Tr* tr = nullptr;
-  bool operator()(typename Tr::vertex_descriptor v) const { return !tr->variant().is_hidden(v, *tr); }
+  bool operator()(typename boost::graph_traits<Tr>::vertex_descriptor v) const { return !tr->variant().is_hidden(v, *tr); }
 };
 
 // Stores the point of a new vertex as soon as it is created, so that the
@@ -155,8 +155,8 @@ auto make_visitor(Tr& tr, typename Tr::Offset off = typename Tr::Offset(),
 
 // The edge (u, w) as (face, index), dimension 2.
 template <class Tr>
-std::optional<std::pair<typename Tr::face_descriptor, int>>
-find_edge(typename Tr::vertex_descriptor u, typename Tr::vertex_descriptor w, const Tr& tr)
+std::optional<std::pair<typename boost::graph_traits<Tr>::face_descriptor, int>>
+find_edge(typename boost::graph_traits<Tr>::vertex_descriptor u, typename boost::graph_traits<Tr>::vertex_descriptor w, const Tr& tr)
 {
   const auto& tds = tr.tds();
   for(auto f : faces_around_vertex(u, tds))
@@ -166,7 +166,7 @@ find_edge(typename Tr::vertex_descriptor u, typename Tr::vertex_descriptor w, co
 }
 
 template <class Tr>
-using Vertex_pair = std::pair<typename Tr::vertex_descriptor, typename Tr::vertex_descriptor>;
+using Vertex_pair = std::pair<typename boost::graph_traits<Tr>::vertex_descriptor, typename boost::graph_traits<Tr>::vertex_descriptor>;
 
 // Lawson flips from the given edges until they and the edges around them have
 // the empty circle property; constrained and infinite edges are not flipped.
@@ -196,11 +196,11 @@ void lawson_flips(std::vector<Vertex_pair<Tr>> stack, Tr& tr)
 // in the frame `off` of `f`. Terminates on any triangulation, not only
 // Delaunay ones. Stops when entering an infinite face.
 template <class Tr>
-Locate_result<typename Tr::face_descriptor, typename Tr::Offset>
+Locate_result<typename boost::graph_traits<Tr>::face_descriptor, typename Tr::Offset>
 walk(const typename Tr::Point& p, const Tr& tr,
-     typename Tr::face_descriptor f, typename Tr::Offset off)
+     typename boost::graph_traits<Tr>::face_descriptor f, typename Tr::Offset off)
 {
-  using F = typename Tr::face_descriptor;
+  using F = typename boost::graph_traits<Tr>::face_descriptor;
   const auto& tds = tr.tds();
   const auto& space = tr.space();
 
@@ -268,19 +268,19 @@ struct Triangulation_variant_base
   template <class Tr> No_tds_visitor make_visitor(Tr&) const { return {}; }
 
   template <class Tr>
-  std::optional<std::pair<typename Tr::vertex_descriptor, bool>>
+  std::optional<std::pair<typename boost::graph_traits<Tr>::vertex_descriptor, bool>>
   insert_special(const typename Tr::Point&,
-                 const Locate_result<typename Tr::face_descriptor, typename Tr::Offset>&, Tr&,
-                 typename Tr::vertex_descriptor /*existing*/)
+                 const Locate_result<typename boost::graph_traits<Tr>::face_descriptor, typename Tr::Offset>&, Tr&,
+                 typename boost::graph_traits<Tr>::vertex_descriptor /*existing*/)
   { return std::nullopt; }
 
   // --- removal ---
   template <class Tr>
-  std::optional<std::pair<typename Tr::vertex_descriptor, typename Tr::vertex_descriptor>>
-  before_removal(typename Tr::vertex_descriptor, Tr&) { return std::nullopt; }
+  std::optional<std::pair<typename boost::graph_traits<Tr>::vertex_descriptor, typename boost::graph_traits<Tr>::vertex_descriptor>>
+  before_removal(typename boost::graph_traits<Tr>::vertex_descriptor, Tr&) { return std::nullopt; }
 
   template <class Tr>
-  std::vector<typename Tr::vertex_descriptor> extract_hidden_around(typename Tr::vertex_descriptor, Tr&)
+  std::vector<typename boost::graph_traits<Tr>::vertex_descriptor> extract_hidden_around(typename boost::graph_traits<Tr>::vertex_descriptor, Tr&)
   { return {}; }
 
   template <class Tr>
@@ -289,34 +289,34 @@ struct Triangulation_variant_base
   { return false; }
 
   template <class Tr>
-  void after_hole_filled(const std::vector<std::pair<typename Tr::vertex_descriptor,
-                                                     typename Tr::vertex_descriptor>>&, Tr&) {}
+  void after_hole_filled(const std::vector<std::pair<typename boost::graph_traits<Tr>::vertex_descriptor,
+                                                     typename boost::graph_traits<Tr>::vertex_descriptor>>&, Tr&) {}
 
   template <class Tr>
-  void after_removal(std::optional<std::pair<typename Tr::vertex_descriptor, typename Tr::vertex_descriptor>>,
+  void after_removal(std::optional<std::pair<typename boost::graph_traits<Tr>::vertex_descriptor, typename boost::graph_traits<Tr>::vertex_descriptor>>,
                      Tr&) {}
 
   template <class Tr> int extract_for_rebuild(Tr&) { return 0; }
   template <class Tr, class State> void restore_after_rebuild(Tr&, const State&) {}
 
-  template <class Tr> void remove_hidden(typename Tr::vertex_descriptor, Tr&) {}
+  template <class Tr> void remove_hidden(typename boost::graph_traits<Tr>::vertex_descriptor, Tr&) {}
 
   template <class Tr>
-  void after_edge_split(typename Tr::vertex_descriptor, typename Tr::vertex_descriptor,
-                        typename Tr::vertex_descriptor, Tr&) {}
+  void after_edge_split(typename boost::graph_traits<Tr>::vertex_descriptor, typename boost::graph_traits<Tr>::vertex_descriptor,
+                        typename boost::graph_traits<Tr>::vertex_descriptor, Tr&) {}
 
-  template <class Tr> void after_insertion(typename Tr::vertex_descriptor, Tr&) {}
+  template <class Tr> void after_insertion(typename boost::graph_traits<Tr>::vertex_descriptor, Tr&) {}
 
   template <class Tr>
-  Repair_action repair_action(typename Tr::face_descriptor, int, const Tr&) const
+  Repair_action repair_action(typename boost::graph_traits<Tr>::face_descriptor, int, const Tr&) const
   { return Repair_action::KEEP; }
 
   template <class Tr, class Visitor>
-  typename Tr::face_descriptor hide_vertex(typename Tr::vertex_descriptor, Tr&, Visitor&)
-  { CGAL_assertion(false); return typename Tr::face_descriptor(); }
+  typename boost::graph_traits<Tr>::face_descriptor hide_vertex(typename boost::graph_traits<Tr>::vertex_descriptor, Tr&, Visitor&)
+  { CGAL_assertion(false); return typename boost::graph_traits<Tr>::face_descriptor(); }
 
-  template <class Tr> bool is_hidden(typename Tr::vertex_descriptor, const Tr&) const { return false; }
-  template <class Tr> bool is_constrained(typename Tr::face_descriptor, int, const Tr&) const { return false; }
+  template <class Tr> bool is_hidden(typename boost::graph_traits<Tr>::vertex_descriptor, const Tr&) const { return false; }
+  template <class Tr> bool is_constrained(typename boost::graph_traits<Tr>::face_descriptor, int, const Tr&) const { return false; }
   template <class Tr> bool check_validity(const Tr&, bool) const { return true; }
   /// \endcond
 };
@@ -352,12 +352,12 @@ struct Delaunay_triangulation_variant : Triangulation_variant_base
   { return tr.geom_traits().side_of_oriented_circle_2_object()(p, w, q, x) == ON_POSITIVE_SIDE; }
 
   template <class Tr>
-  void after_hole_filled(const std::vector<std::pair<typename Tr::vertex_descriptor,
-                                                     typename Tr::vertex_descriptor>>& edges, Tr& tr)
+  void after_hole_filled(const std::vector<std::pair<typename boost::graph_traits<Tr>::vertex_descriptor,
+                                                     typename boost::graph_traits<Tr>::vertex_descriptor>>& edges, Tr& tr)
   { ITR_internal::lawson_flips(edges, tr); }   // only needed in degenerate cases
 
   template <class Tr>
-  Repair_action repair_action(typename Tr::face_descriptor f, int i, const Tr& tr) const
+  Repair_action repair_action(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr) const
   {
     return tr.geom_traits().side_of_oriented_circle_2_object()(
              point(f, 0, tr), point(f, 1, tr), point(f, 2, tr), point_across(f, i, tr)) == ON_POSITIVE_SIDE
@@ -408,25 +408,25 @@ public:
   void initialize(Tr& tr) const
   {
     const auto v = insert_first(tr.tds());   // the TDS is empty: index 0
-    CGAL_assertion(v == typename Tr::vertex_descriptor(0));
+    CGAL_assertion(v == typename boost::graph_traits<Tr>::vertex_descriptor(0));
     CGAL_USE(v);
   }
 
   template <class Tr> void attach(Tr&) const {}
 
   template <class Tr>
-  bool is_infinite_vertex(typename Tr::vertex_descriptor v, const Tr&) const
-  { return v == typename Tr::vertex_descriptor(0); }
+  bool is_infinite_vertex(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr&) const
+  { return v == typename boost::graph_traits<Tr>::vertex_descriptor(0); }
 
   template <class Tr>
-  bool is_infinite_face(typename Tr::face_descriptor f, const Tr& tr) const
-  { return has_vertex(f, typename Tr::vertex_descriptor(0), tr.tds()); }
+  bool is_infinite_face(typename boost::graph_traits<Tr>::face_descriptor f, const Tr& tr) const
+  { return has_vertex(f, typename boost::graph_traits<Tr>::vertex_descriptor(0), tr.tds()); }
 
   template <class Tr>
   Iterator_range<typename Tr::All_vertices_iterator> finite_vertex_range(const Tr& tr) const
   {
     const auto all = vertices(tr.tds());
-    CGAL_assertion(*all.begin() == typename Tr::vertex_descriptor(0));
+    CGAL_assertion(*all.begin() == typename boost::graph_traits<Tr>::vertex_descriptor(0));
     return make_range(std::next(all.begin()), all.end());
   }
 
@@ -443,32 +443,32 @@ public:
   std::size_t count_finite_faces(const Tr& tr) const
   {
     if(dimension(tr.tds()) == 2)
-      return std::size_t(tr.tds().number_of_faces()) - degree(typename Tr::vertex_descriptor(0), tr.tds());
+      return std::size_t(tr.tds().number_of_faces()) - degree(typename boost::graph_traits<Tr>::vertex_descriptor(0), tr.tds());
     return 0;
   }
 
   template <class Tr>
-  decltype(auto) point_in_face(typename Tr::face_descriptor f, int i, const Tr& tr) const
+  decltype(auto) point_in_face(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr) const
   { return point(vertex(f, i, tr.tds()), tr); }
 
   template <class Tr>
-  decltype(auto) point_across(typename Tr::face_descriptor f, int i, const Tr& tr) const
+  decltype(auto) point_across(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr) const
   { return point(mirror_vertex(f, i, tr.tds()), tr); }
 
   template <class Tr>
   const typename Tr::Point& translate(const typename Tr::Point& p, Offset, const Tr&) const { return p; }
 
   template <class Tr>
-  Offset offset_to_neighbor(Offset off, typename Tr::face_descriptor, int, const Tr&) const { return off; }
+  Offset offset_to_neighbor(Offset off, typename boost::graph_traits<Tr>::face_descriptor, int, const Tr&) const { return off; }
 
   template <class Tr>
   No_tds_visitor make_visitor(Tr&, Offset = Offset()) const { return {}; }
 
   template <class Tr>
-  Locate_result<typename Tr::face_descriptor, Offset>
-  locate_point(const typename Tr::Point& p, const Tr& tr, typename Tr::face_descriptor hint) const
+  Locate_result<typename boost::graph_traits<Tr>::face_descriptor, Offset>
+  locate_point(const typename Tr::Point& p, const Tr& tr, typename boost::graph_traits<Tr>::face_descriptor hint) const
   {
-    using F = typename Tr::face_descriptor;
+    using F = typename boost::graph_traits<Tr>::face_descriptor;
     const auto& tds = tr.tds();
     switch(dimension(tds)) {
     case -1:
@@ -484,21 +484,21 @@ public:
       return locate_1(p, tr);
     default: {
       F f = (hint != F() && tds.has_valid_index(hint) && !tds.is_removed(hint))
-              ? hint : face(typename Tr::vertex_descriptor(0), tds);
-      if(is_infinite(f, tr)) f = neighbor(f, index(f, typename Tr::vertex_descriptor(0), tds), tds);
+              ? hint : face(typename boost::graph_traits<Tr>::vertex_descriptor(0), tds);
+      if(is_infinite(f, tr)) f = neighbor(f, index(f, typename boost::graph_traits<Tr>::vertex_descriptor(0), tds), tds);
       return ITR_internal::walk(p, tr, f, Offset());
     }
     }
   }
 
   template <class Tr, class Visitor>
-  typename Tr::vertex_descriptor
+  typename boost::graph_traits<Tr>::vertex_descriptor
   insert_outside(const typename Tr::Point& p,
-                 const Locate_result<typename Tr::face_descriptor, Offset>& lr, Tr& tr, Visitor& vis,
-                 typename Tr::vertex_descriptor existing = typename Tr::vertex_descriptor()) const
+                 const Locate_result<typename boost::graph_traits<Tr>::face_descriptor, Offset>& lr, Tr& tr, Visitor& vis,
+                 typename boost::graph_traits<Tr>::vertex_descriptor existing = typename boost::graph_traits<Tr>::vertex_descriptor()) const
   {
     auto& tds = tr.tds();
-    const typename Tr::vertex_descriptor inf(0);
+    const typename boost::graph_traits<Tr>::vertex_descriptor inf(0);
     if(lr.type == Locate_type::OUTSIDE_AFFINE_HULL) {
       bool conform = false;
       if(dimension(tds) == 1) {
@@ -518,7 +518,7 @@ public:
   // so that the hull stays convex. The faces after the flip would be
   // (v, x, c) and (v, c, y); the finite one must be ccw.
   template <class Tr>
-  bool must_flip(typename Tr::face_descriptor f, int i, const Tr& tr) const
+  bool must_flip(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr) const
   {
     const auto& tds = tr.tds();
     const auto v = vertex(f, i, tds), x = vertex(f, ccw(i), tds), y = vertex(f, cw(i), tds);
@@ -530,14 +530,14 @@ public:
   }
 
   template <class Tr>
-  bool can_flip(typename Tr::face_descriptor f, int i, const Tr& tr) const
+  bool can_flip(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr) const
   { return !is_infinite(f, tr) && !is_infinite(neighbor(f, i, tr.tds()), tr); }
 
   template <class Tr>
   bool check_validity(const Tr& tr, bool verbose) const
   {
     const auto& tds = tr.tds();
-    const typename Tr::vertex_descriptor inf(0);
+    const typename boost::graph_traits<Tr>::vertex_descriptor inf(0);
     auto fail = [&](const char* msg, auto e) {
       if(verbose) std::cerr << "Plane_space: " << msg << " (" << e << ")\n";
       return false;
@@ -576,13 +576,13 @@ public:
 
 private:
   template <class Tr>
-  Locate_result<typename Tr::face_descriptor, Offset>
+  Locate_result<typename boost::graph_traits<Tr>::face_descriptor, Offset>
   locate_1(const typename Tr::Point& p, const Tr& tr) const
   {
-    using F = typename Tr::face_descriptor;
+    using F = typename boost::graph_traits<Tr>::face_descriptor;
     using ITR_internal::compare_xy;
     const auto& tds = tr.tds();
-    const typename Tr::vertex_descriptor inf(0);
+    const typename boost::graph_traits<Tr>::vertex_descriptor inf(0);
 
     const F fe = ITR_internal::any_finite_face(tr);
     if(ITR_internal::orientation(tr, point(vertex(fe, 0, tds), tr), point(vertex(fe, 1, tds), tr), p) != COLLINEAR)
@@ -926,56 +926,56 @@ struct graph_has_property<Indexed_triangulation_2<GT, TDS, Variant, Space>, boos
 /// The dimension of the triangulation.
 template <class Tr> int  dimension(const Tr& tr)    { return dimension(tr.tds()); }
 /// A face incident to `v`.
-template <class Tr> auto face(typename Tr::vertex_descriptor v, const Tr& tr)             { return face(v, tr.tds()); }
+template <class Tr> auto face(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)             { return face(v, tr.tds()); }
 /// The vertex `i` of `f`.
-template <class Tr> auto vertex(typename Tr::face_descriptor f, int i, const Tr& tr)    { return vertex(f, i, tr.tds()); }
+template <class Tr> auto vertex(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr)    { return vertex(f, i, tr.tds()); }
 /// The neighbor of `f` opposite to its vertex `i`.
-template <class Tr> auto neighbor(typename Tr::face_descriptor f, int i, const Tr& tr)  { return neighbor(f, i, tr.tds()); }
+template <class Tr> auto neighbor(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr)  { return neighbor(f, i, tr.tds()); }
 /// The index of `v` in `f`.
-template <class Tr> int  index(typename Tr::face_descriptor f, typename Tr::vertex_descriptor v, const Tr& tr) { return index(f, v, tr.tds()); }
+template <class Tr> int  index(typename boost::graph_traits<Tr>::face_descriptor f, typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr) { return index(f, v, tr.tds()); }
 /// The index of the neighbor `n` of `f`.
-template <class Tr> int  index(typename Tr::face_descriptor f, typename Tr::face_descriptor n, const Tr& tr) { return index(f, n, tr.tds()); }
+template <class Tr> int  index(typename boost::graph_traits<Tr>::face_descriptor f, typename boost::graph_traits<Tr>::face_descriptor n, const Tr& tr) { return index(f, n, tr.tds()); }
 /// Whether `v` is a vertex of `f`.
-template <class Tr> bool has_vertex(typename Tr::face_descriptor f, typename Tr::vertex_descriptor v, const Tr& tr) { return has_vertex(f, v, tr.tds()); }
+template <class Tr> bool has_vertex(typename boost::graph_traits<Tr>::face_descriptor f, typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr) { return has_vertex(f, v, tr.tds()); }
 /// The index of `f` in \link PkgIndexedTriangulation2Combinatorics `neighbor(f, i, tr)`\endlink.
-template <class Tr> int  mirror_index(typename Tr::face_descriptor f, int i, const Tr& tr)  { return mirror_index(f, i, tr.tds()); }
+template <class Tr> int  mirror_index(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr)  { return mirror_index(f, i, tr.tds()); }
 /// The vertex of \link PkgIndexedTriangulation2Combinatorics `neighbor(f, i, tr)`\endlink opposite to `f`.
-template <class Tr> auto mirror_vertex(typename Tr::face_descriptor f, int i, const Tr& tr) { return mirror_vertex(f, i, tr.tds()); }
+template <class Tr> auto mirror_vertex(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr) { return mirror_vertex(f, i, tr.tds()); }
 /// @}
 
 /// \addtogroup PkgIndexedTriangulation2Access
 /// @{
 
 /// Whether `v` is the infinite vertex. Always `false` in spaces without infinite vertex.
-template <class Tr> bool is_infinite(typename Tr::vertex_descriptor v, const Tr& tr)
+template <class Tr> bool is_infinite(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 { return tr.space().is_infinite_vertex(v, tr); }
 
 /// Whether `f` is incident to the infinite vertex.
-template <class Tr> bool is_infinite(typename Tr::face_descriptor f, const Tr& tr)
+template <class Tr> bool is_infinite(typename boost::graph_traits<Tr>::face_descriptor f, const Tr& tr)
 { return tr.space().is_infinite_face(f, tr); }
 
 /// Whether the edge `(f, i)` is incident to the infinite vertex.
-template <class Tr> bool is_infinite(typename Tr::face_descriptor f, int i, const Tr& tr)
+template <class Tr> bool is_infinite(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr)
 {
   if(dimension(tr) == 1) return is_infinite(f, tr);
   return is_infinite(vertex(f, ccw(i), tr), tr) || is_infinite(vertex(f, cw(i), tr), tr);
 }
 
 /// Whether `v` is a hidden vertex (regular triangulations).
-template <class Tr> bool is_hidden(typename Tr::vertex_descriptor v, const Tr& tr)
+template <class Tr> bool is_hidden(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 { return tr.variant().is_hidden(v, tr); }
 
 /// Whether the edge `(f, i)` is constrained (constrained variants).
-template <class Tr> bool is_constrained(typename Tr::face_descriptor f, int i, const Tr& tr)
+template <class Tr> bool is_constrained(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr)
 { return tr.variant().is_constrained(f, i, tr); }
 
 /// Whether the edge `e` is constrained (constrained variants).
-template <class Tr> bool is_constrained(typename Tr::edge_descriptor e, const Tr& tr)
+template <class Tr> bool is_constrained(typename boost::graph_traits<Tr>::edge_descriptor e, const Tr& tr)
 { return tr.variant().is_constrained(e.halfedge().face(), e.halfedge().index(), tr); }
 
 /// The point stored at `v` (in the original domain for periodic spaces).
 /// \pre `!is_infinite(v, tr)`
-template <class Tr> decltype(auto) point(typename Tr::vertex_descriptor v, const Tr& tr)
+template <class Tr> decltype(auto) point(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 {
   CGAL_precondition(!is_infinite(v, tr));
   return get(tr.point_map(), v);
@@ -984,11 +984,11 @@ template <class Tr> decltype(auto) point(typename Tr::vertex_descriptor v, const
 /// The point of the vertex `i` of `f`, in the frame of `f`. Geometric code
 /// uses this function rather than `point(vertex(f, i, tr), tr)`: the two
 /// differ in periodic spaces.
-template <class Tr> decltype(auto) point(typename Tr::face_descriptor f, int i, const Tr& tr)
+template <class Tr> decltype(auto) point(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr)
 { return tr.space().point_in_face(f, i, tr); }
 
 /// The point of \link PkgIndexedTriangulation2Combinatorics `mirror_vertex(f, i, tr)`\endlink, in the frame of `f`.
-template <class Tr> decltype(auto) point_across(typename Tr::face_descriptor f, int i, const Tr& tr)
+template <class Tr> decltype(auto) point_across(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr)
 { return tr.space().point_across(f, i, tr); }
 
 /// The number of finite vertices that are not hidden.
@@ -1088,21 +1088,21 @@ template <class Tr> typename Tr::size_type num_edges(const Tr& tr) { return num_
 template <class Tr> typename Tr::size_type num_halfedges(const Tr& tr) { return num_halfedges(tr.tds()); }
 
 /// The source of `h`.
-template <class Tr> typename Tr::vertex_descriptor source(typename Tr::halfedge_descriptor h, const Tr& tr) { return source(h, tr.tds()); }
+template <class Tr> typename boost::graph_traits<Tr>::vertex_descriptor source(typename boost::graph_traits<Tr>::halfedge_descriptor h, const Tr& tr) { return source(h, tr.tds()); }
 /// The target of `h`.
-template <class Tr> typename Tr::vertex_descriptor target(typename Tr::halfedge_descriptor h, const Tr& tr) { return target(h, tr.tds()); }
+template <class Tr> typename boost::graph_traits<Tr>::vertex_descriptor target(typename boost::graph_traits<Tr>::halfedge_descriptor h, const Tr& tr) { return target(h, tr.tds()); }
 /// The source of `e`: the source of \link PkgIndexedTriangulation2Graph `halfedge(e, tr)`\endlink.
-template <class Tr> typename Tr::vertex_descriptor source(typename Tr::edge_descriptor e, const Tr& tr) { return source(e, tr.tds()); }
+template <class Tr> typename boost::graph_traits<Tr>::vertex_descriptor source(typename boost::graph_traits<Tr>::edge_descriptor e, const Tr& tr) { return source(e, tr.tds()); }
 /// The target of `e`: the target of \link PkgIndexedTriangulation2Graph `halfedge(e, tr)`\endlink.
-template <class Tr> typename Tr::vertex_descriptor target(typename Tr::edge_descriptor e, const Tr& tr) { return target(e, tr.tds()); }
+template <class Tr> typename boost::graph_traits<Tr>::vertex_descriptor target(typename boost::graph_traits<Tr>::edge_descriptor e, const Tr& tr) { return target(e, tr.tds()); }
 
 /// The opposite halfedge.
 /// \pre `dimension(tr) == 2`
-template <class Tr> typename Tr::halfedge_descriptor opposite(typename Tr::halfedge_descriptor h, const Tr& tr) { return opposite(h, tr.tds()); }
+template <class Tr> typename boost::graph_traits<Tr>::halfedge_descriptor opposite(typename boost::graph_traits<Tr>::halfedge_descriptor h, const Tr& tr) { return opposite(h, tr.tds()); }
 
 /// The next halfedge, along the face of `h`, or along the border for a border halfedge.
 /// \pre `dimension(tr) == 2`
-template <class Tr> typename Tr::halfedge_descriptor next(typename Tr::halfedge_descriptor h, const Tr& tr)
+template <class Tr> typename boost::graph_traits<Tr>::halfedge_descriptor next(typename boost::graph_traits<Tr>::halfedge_descriptor h, const Tr& tr)
 {
   const auto& tds = tr.tds();
   const auto f = h.face();
@@ -1111,42 +1111,42 @@ template <class Tr> typename Tr::halfedge_descriptor next(typename Tr::halfedge_
   // opposite to a, across the edge from b to the infinite vertex
   CGAL_precondition(is_infinite(vertex(f, h.index(), tds), tr));
   const auto g = neighbor(f, ccw(h.index()), tds);
-  return typename Tr::halfedge_descriptor(g, index(g, vertex(f, h.index(), tds), tds));
+  return typename boost::graph_traits<Tr>::halfedge_descriptor(g, index(g, vertex(f, h.index(), tds), tds));
 }
 
 /// The previous halfedge, along the face of `h`, or along the border for a border halfedge.
 /// \pre `dimension(tr) == 2`
-template <class Tr> typename Tr::halfedge_descriptor prev(typename Tr::halfedge_descriptor h, const Tr& tr)
+template <class Tr> typename boost::graph_traits<Tr>::halfedge_descriptor prev(typename boost::graph_traits<Tr>::halfedge_descriptor h, const Tr& tr)
 {
   const auto& tds = tr.tds();
   const auto f = h.face();
   if(!is_infinite(f, tr)) return prev(h, tds);
   CGAL_precondition(is_infinite(vertex(f, h.index(), tds), tr));
   const auto g = neighbor(f, cw(h.index()), tds);
-  return typename Tr::halfedge_descriptor(g, index(g, vertex(f, h.index(), tds), tds));
+  return typename boost::graph_traits<Tr>::halfedge_descriptor(g, index(g, vertex(f, h.index(), tds), tds));
 }
 
 /// The edge of `h`, with `halfedge(edge(h, tr), tr) == h`.
-template <class Tr> typename Tr::edge_descriptor edge(typename Tr::halfedge_descriptor h, const Tr& tr) { return edge(h, tr.tds()); }
+template <class Tr> typename boost::graph_traits<Tr>::edge_descriptor edge(typename boost::graph_traits<Tr>::halfedge_descriptor h, const Tr& tr) { return edge(h, tr.tds()); }
 /// The halfedge `e` was made from.
-template <class Tr> typename Tr::halfedge_descriptor halfedge(typename Tr::edge_descriptor e, const Tr&) { return e.halfedge(); }
+template <class Tr> typename boost::graph_traits<Tr>::halfedge_descriptor halfedge(typename boost::graph_traits<Tr>::edge_descriptor e, const Tr&) { return e.halfedge(); }
 
 /// The face of `h`: `h.face()` if it is finite, the null face for a border halfedge.
-template <class Tr> typename Tr::face_descriptor face(typename Tr::halfedge_descriptor h, const Tr& tr)
-{ return is_infinite(h.face(), tr) ? typename Tr::face_descriptor() : h.face(); }
+template <class Tr> typename boost::graph_traits<Tr>::face_descriptor face(typename boost::graph_traits<Tr>::halfedge_descriptor h, const Tr& tr)
+{ return is_infinite(h.face(), tr) ? typename boost::graph_traits<Tr>::face_descriptor() : h.face(); }
 
 /// The halfedge `(f, 0)` of the finite face `f`.
 /// \pre `!is_infinite(f, tr)`
-template <class Tr> typename Tr::halfedge_descriptor halfedge(typename Tr::face_descriptor f, const Tr& tr)
+template <class Tr> typename boost::graph_traits<Tr>::halfedge_descriptor halfedge(typename boost::graph_traits<Tr>::face_descriptor f, const Tr& tr)
 {
   CGAL_precondition(!is_infinite(f, tr));
   CGAL_USE(tr);
-  return typename Tr::halfedge_descriptor(f, 0);
+  return typename boost::graph_traits<Tr>::halfedge_descriptor(f, 0);
 }
 
 /// A halfedge with target `v`, in a finite face.
 /// \pre `dimension(tr) == 2`, and `v` is a vertex of the graph
-template <class Tr> typename Tr::halfedge_descriptor halfedge(typename Tr::vertex_descriptor v, const Tr& tr)
+template <class Tr> typename boost::graph_traits<Tr>::halfedge_descriptor halfedge(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 {
   CGAL_precondition(dimension(tr) == 2 && !is_infinite(v, tr) && !is_hidden(v, tr));
   const auto& tds = tr.tds();
@@ -1156,49 +1156,49 @@ template <class Tr> typename Tr::halfedge_descriptor halfedge(typename Tr::verte
     f = neighbor(f, cw(i), tds);
     i = index(f, v, tds);
   }
-  return typename Tr::halfedge_descriptor(f, ccw(i));
+  return typename boost::graph_traits<Tr>::halfedge_descriptor(f, ccw(i));
 }
 
 /// The number of halfedges of `f`: 3.
-template <class Tr> typename Tr::size_type degree(typename Tr::face_descriptor, const Tr&) { return 3; }
+template <class Tr> typename Tr::size_type degree(typename boost::graph_traits<Tr>::face_descriptor, const Tr&) { return 3; }
 
 /// The halfedge from `u` to `v`, and whether it exists.
 /// \pre `dimension(tr) == 2`
-template <class Tr> std::pair<typename Tr::halfedge_descriptor, bool> halfedge(typename Tr::vertex_descriptor u, typename Tr::vertex_descriptor v, const Tr& tr)
+template <class Tr> std::pair<typename boost::graph_traits<Tr>::halfedge_descriptor, bool> halfedge(typename boost::graph_traits<Tr>::vertex_descriptor u, typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 { return ITDS_2_internal::halfedge_between(u, v, tr); }
 
 /// The edge between `u` and `v`, made from the halfedge from `u` to `v`, and whether it exists.
 /// \pre `dimension(tr) == 2`
-template <class Tr> std::pair<typename Tr::edge_descriptor, bool> edge(typename Tr::vertex_descriptor u, typename Tr::vertex_descriptor v, const Tr& tr)
+template <class Tr> std::pair<typename boost::graph_traits<Tr>::edge_descriptor, bool> edge(typename boost::graph_traits<Tr>::vertex_descriptor u, typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 {
   const auto [h, found] = halfedge(u, v, tr);
-  return { found ? edge(h, tr) : typename Tr::edge_descriptor(), found };
+  return { found ? edge(h, tr) : typename boost::graph_traits<Tr>::edge_descriptor(), found };
 }
 
 /// The number of edges of the graph incident to `v`.
 /// \pre `dimension(tr) == 2`
-template <class Tr> typename Tr::size_type degree(typename Tr::vertex_descriptor v, const Tr& tr)
+template <class Tr> typename Tr::size_type degree(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 { return ITDS_2_internal::vertex_degree(v, tr); }
 /// Same as \link PkgIndexedTriangulation2Graph `degree(v, tr)`\endlink.
-template <class Tr> typename Tr::size_type out_degree(typename Tr::vertex_descriptor v, const Tr& tr) { return degree(v, tr); }
+template <class Tr> typename Tr::size_type out_degree(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr) { return degree(v, tr); }
 /// Same as \link PkgIndexedTriangulation2Graph `degree(v, tr)`\endlink.
-template <class Tr> typename Tr::size_type in_degree(typename Tr::vertex_descriptor v, const Tr& tr)  { return degree(v, tr); }
+template <class Tr> typename Tr::size_type in_degree(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)  { return degree(v, tr); }
 
 /// The edges incident to `v`, with `v` as source.
 /// \pre `dimension(tr) == 2`
-template <class Tr> Iterator_range<Out_edge_iterator<Tr>> out_edges(typename Tr::vertex_descriptor v, const Tr& tr)
+template <class Tr> Iterator_range<Out_edge_iterator<Tr>> out_edges(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 { return ITDS_2_internal::out_edges_of(v, tr); }
 
 /// The edges incident to `v`, with `v` as target.
 /// \pre `dimension(tr) == 2`
-template <class Tr> Iterator_range<In_edge_iterator<Tr>> in_edges(typename Tr::vertex_descriptor v, const Tr& tr)
+template <class Tr> Iterator_range<In_edge_iterator<Tr>> in_edges(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 { return ITDS_2_internal::in_edges_of(v, tr); }
 
 /// The point property map, `tr.point_map()`.
 template <class Tr> typename Tr::Point_map get(vertex_point_t, const Tr& tr) { return tr.point_map(); }
 
 /// \cond SKIP_IN_MANUAL
-template <class Tr> const typename Tr::Point& get(vertex_point_t, const Tr& tr, typename Tr::vertex_descriptor v) { return point(v, tr); }
+template <class Tr> const typename Tr::Point& get(vertex_point_t, const Tr& tr, typename boost::graph_traits<Tr>::vertex_descriptor v) { return point(v, tr); }
 /// \endcond
 
 /// The index property maps, for the tags `boost::vertex_index`,
@@ -1228,8 +1228,8 @@ Locates `p`. In dimension 2 the location is a remembering stochastic walk
 from `hint`, which terminates on any triangulation, Delaunay or not.
 For weighted points, the location only uses the bare point.
 */
-template <class Tr> Locate_result<typename Tr::face_descriptor, typename Tr::Offset>
-locate(const typename Tr::Point& p, const Tr& tr, typename Tr::face_descriptor hint = {})
+template <class Tr> Locate_result<typename boost::graph_traits<Tr>::face_descriptor, typename Tr::Offset>
+locate(const typename Tr::Point& p, const Tr& tr, typename boost::graph_traits<Tr>::face_descriptor hint = {})
 { return tr.space().locate_point(p, tr, hint); }
 /// @}
 
@@ -1242,9 +1242,9 @@ variant require, until the triangulation is valid for the variant again
 (Lawson's algorithm). Called by \link PkgIndexedTriangulation2Insertion `insert()`\endlink; exposed for algorithms that
 modify the data structure directly.
 */
-template <class Tr> void restore_after_insertion(typename Tr::vertex_descriptor v, Tr& tr)
+template <class Tr> void restore_after_insertion(typename boost::graph_traits<Tr>::vertex_descriptor v, Tr& tr)
 {
-  using F = typename Tr::face_descriptor;
+  using F = typename boost::graph_traits<Tr>::face_descriptor;
   auto& tds = tr.tds();
   auto vis = ITR_internal::make_visitor(tr);
   std::vector<F> stack, postponed;
@@ -1364,6 +1364,11 @@ Inserts `p` at the location `lr` computed by \link PkgIndexedTriangulation2Inser
 vertex: the existing vertex if `p` is already there, or a hidden vertex if
 the variant hides `p`.
 */
+// The two `insert(p, ...)` overloads deduce `Tr` from different arguments,
+// so each one is tried with the other's argument as `Tr` (`Locate_result`,
+// a face): their signatures use the nested types of `Tr`, whose absence
+// discards the overload, and not `boost::graph_traits<Tr>`, whose
+// instantiation would be an error.
 template <class Tr> typename Tr::vertex_descriptor
 insert(const typename Tr::Point& p,
        const Locate_result<typename Tr::face_descriptor, typename Tr::Offset>& lr, Tr& tr)
@@ -1387,7 +1392,7 @@ template <class InputIterator, class Tr>
 std::size_t insert(InputIterator first, InputIterator last, Tr& tr)
 {
   const std::size_t n = tr.tds().number_of_vertices();
-  typename Tr::face_descriptor hint;
+  typename boost::graph_traits<Tr>::face_descriptor hint;
   for(; first != last; ++first) {
     const auto v = insert(*first, tr, hint);
     const auto f = face(v, tr);
@@ -1404,12 +1409,12 @@ namespace ITR_internal {
 // the plane leaves collinear points (every finite face is incident to v, and
 // the finite vertices of its link are collinear).
 template <class Tr>
-bool removal_lowers_dimension(typename Tr::vertex_descriptor v, const Tr& tr)
+bool removal_lowers_dimension(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 {
   const auto& tds = tr.tds();
   std::size_t around = 0;
   bool hull = false;
-  std::vector<typename Tr::vertex_descriptor> link;
+  std::vector<typename boost::graph_traits<Tr>::vertex_descriptor> link;
   for(auto f : faces_around_vertex(v, tds)) {
     if(is_infinite(f, tr)) hull = true; else ++around;
   }
@@ -1423,10 +1428,10 @@ bool removal_lowers_dimension(typename Tr::vertex_descriptor v, const Tr& tr)
 // Rebuilds the data structure in dimension < 2 on the finite vertices which
 // are not isolated, v excepted; v is removed. Vertex indices are kept.
 template <class Tr>
-void rebuild_low_dimension(typename Tr::vertex_descriptor v, Tr& tr)
+void rebuild_low_dimension(typename boost::graph_traits<Tr>::vertex_descriptor v, Tr& tr)
 {
-  using V = typename Tr::vertex_descriptor;
-  using F = typename Tr::face_descriptor;
+  using V = typename boost::graph_traits<Tr>::vertex_descriptor;
+  using F = typename boost::graph_traits<Tr>::face_descriptor;
   auto& tds = tr.tds();
   const V inf = Tr::infinite_vertex();
   auto state = tr.variant().extract_for_rebuild(tr);
@@ -1475,7 +1480,7 @@ void rebuild_low_dimension(typename Tr::vertex_descriptor v, Tr& tr)
 // must be strictly counterclockwise and contain no other link vertex; an
 // infinite one must have all the other link vertices strictly on its finite side.
 template <class Tr>
-bool is_valid_ear(const std::vector<typename Tr::vertex_descriptor>& link, std::size_t j, const Tr& tr)
+bool is_valid_ear(const std::vector<typename boost::graph_traits<Tr>::vertex_descriptor>& link, std::size_t j, const Tr& tr)
 {
   const std::size_t k = link.size();
   const auto p = link[(j + k - 1) % k], w = link[j], q = link[(j + 1) % k];
@@ -1513,10 +1518,10 @@ bool is_valid_ear(const std::vector<typename Tr::vertex_descriptor>& link, std::
 // (e.g. Delaunay ears); without a valid choice, any valid ear is taken.
 // Appends the edges of the link and the new edges.
 template <class Tr>
-void remove_2(typename Tr::vertex_descriptor v, Tr& tr,
+void remove_2(typename boost::graph_traits<Tr>::vertex_descriptor v, Tr& tr,
               std::vector<Vertex_pair<Tr>>& new_edges)
 {
-  using V = typename Tr::vertex_descriptor;
+  using V = typename boost::graph_traits<Tr>::vertex_descriptor;
   auto& tds = tr.tds();
   auto vis = make_visitor(tr);
 
@@ -1582,10 +1587,10 @@ to no constrained edge, or to exactly two collinear constrained edges with
 `v` between their other endpoints; with a hierarchy, `v` is not an endpoint
 of a constraint. Only `Plane_space` is supported.
 */
-template <class Tr> void remove(typename Tr::vertex_descriptor v, Tr& tr)
+template <class Tr> void remove(typename boost::graph_traits<Tr>::vertex_descriptor v, Tr& tr)
 {
   static_assert(Tr::Space_type::has_infinite_vertex, "remove() is implemented for Plane_space");
-  using V = typename Tr::vertex_descriptor;
+  using V = typename boost::graph_traits<Tr>::vertex_descriptor;
   auto& tds = tr.tds();
   auto& var = tr.variant();
   CGAL_precondition(!is_infinite(v, tr) && tds.has_valid_index(v) && !tds.is_removed(v));
@@ -1613,7 +1618,7 @@ template <class Tr> void remove(typename Tr::vertex_descriptor v, Tr& tr)
   }
 
   // the hidden vertices around v, with their index: hidden again or visible
-  typename Tr::face_descriptor hint;
+  typename boost::graph_traits<Tr>::face_descriptor hint;
   for(V h : hidden) {
     const typename Tr::Point p = point(h, tr);
     ITR_internal::insert_at(p, locate(p, tr, hint), tr, h);

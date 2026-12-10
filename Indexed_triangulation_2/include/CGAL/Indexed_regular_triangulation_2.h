@@ -424,7 +424,7 @@ auto hidden_vertices(const Tr& tr)
 {
   struct Is_hidden {
     const Tr* tr = nullptr;
-    bool operator()(typename Tr::vertex_descriptor v) const { return tr->variant().is_hidden(v, *tr); }
+    bool operator()(typename boost::graph_traits<Tr>::vertex_descriptor v) const { return tr->variant().is_hidden(v, *tr); }
   };
   const auto all = vertices(tr.tds());
   return make_range(boost::make_filter_iterator(Is_hidden{ &tr }, all.begin(), all.end()),
@@ -433,16 +433,16 @@ auto hidden_vertices(const Tr& tr)
 
 /// The hidden vertices whose points are in the face `f`.
 template <class Tr>
-std::vector<typename Tr::vertex_descriptor>
-hidden_vertices(typename Tr::face_descriptor f,
+std::vector<typename boost::graph_traits<Tr>::vertex_descriptor>
+hidden_vertices(typename boost::graph_traits<Tr>::face_descriptor f,
                 const Tr& tr)
 { return tr.variant().hidden_in(f); }
 
 /// The face in whose list the hidden vertex `v` is.
 /// \pre \link PkgIndexedTriangulation2Access `is_hidden(v, tr)`\endlink
 template <class Tr>
-typename Tr::face_descriptor
-hiding_face(typename Tr::vertex_descriptor v,
+typename boost::graph_traits<Tr>::face_descriptor
+hiding_face(typename boost::graph_traits<Tr>::vertex_descriptor v,
             const Tr& tr)
 { return tr.variant().hiding_face(v); }
 /// @}

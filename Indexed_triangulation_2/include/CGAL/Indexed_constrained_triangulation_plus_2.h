@@ -307,7 +307,7 @@ template <class PointIterator, class Tr>
 Constraint_id insert_polyline_constraint(PointIterator first, PointIterator last, Tr& tr,
                                          bool closed = false)
 {
-  using V = typename Tr::vertex_descriptor;
+  using V = typename boost::graph_traits<Tr>::vertex_descriptor;
   auto& h = tr.variant();
   const Constraint_id cid = h.new_constraint();
   if(first == last) return cid;
@@ -357,26 +357,26 @@ template <class Tr> std::size_t number_of_constraints(const Tr& tr)
 
 /// The vertices of the constraint `cid`, in order: its input points, the
 /// vertices lying on it, and its intersections with other constraints.
-template <class Tr> std::vector<typename Tr::vertex_descriptor>
+template <class Tr> std::vector<typename boost::graph_traits<Tr>::vertex_descriptor>
 vertices_in_constraint(Constraint_id cid, const Tr& tr)
 { return tr.variant().vertices(cid); }
 
 /// The constraints going through the subconstraint `(va, vb)`, with
 /// multiplicity (a closed or self-overlapping constraint may go through it several times).
 template <class Tr> std::vector<Constraint_id>
-enclosing_constraints(typename Tr::vertex_descriptor va,
-                      typename Tr::vertex_descriptor vb, const Tr& tr)
+enclosing_constraints(typename boost::graph_traits<Tr>::vertex_descriptor va,
+                      typename boost::graph_traits<Tr>::vertex_descriptor vb, const Tr& tr)
 { return tr.variant().enclosing(va, vb); }
 
 /// The number of constraints going through the subconstraint `(va, vb)`.
 template <class Tr> std::size_t
-number_of_enclosing_constraints(typename Tr::vertex_descriptor va,
-                                typename Tr::vertex_descriptor vb, const Tr& tr)
+number_of_enclosing_constraints(typename boost::graph_traits<Tr>::vertex_descriptor va,
+                                typename boost::graph_traits<Tr>::vertex_descriptor vb, const Tr& tr)
 { return tr.variant().enclosing(va, vb).size(); }
 
 /// The subconstraints, each one once, as pairs of vertices.
-template <class Tr> std::vector<std::pair<typename Tr::vertex_descriptor,
-                                    typename Tr::vertex_descriptor>>
+template <class Tr> std::vector<std::pair<typename boost::graph_traits<Tr>::vertex_descriptor,
+                                    typename boost::graph_traits<Tr>::vertex_descriptor>>
 subconstraints(const Tr& tr)
 { return tr.variant().subconstraints(); }
 /// @}

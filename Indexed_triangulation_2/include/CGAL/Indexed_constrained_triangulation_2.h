@@ -42,17 +42,17 @@ public:
 /// \cond SKIP_IN_MANUAL
 namespace ICT_internal {
 template <class Tr>
-void insert_segment(typename Tr::vertex_descriptor a, typename Tr::vertex_descriptor b, Tr& tr,
-                    std::vector<typename Tr::vertex_descriptor>& chain);
+void insert_segment(typename boost::graph_traits<Tr>::vertex_descriptor a, typename boost::graph_traits<Tr>::vertex_descriptor b, Tr& tr,
+                    std::vector<typename boost::graph_traits<Tr>::vertex_descriptor>& chain);
 
 // The constrained edges incident to v, as (face, index, other endpoint), each once.
 template <class Tr>
-std::vector<std::tuple<typename Tr::face_descriptor, int, typename Tr::vertex_descriptor>>
-incident_constrained(typename Tr::vertex_descriptor v, const Tr& tr)
+std::vector<std::tuple<typename boost::graph_traits<Tr>::face_descriptor, int, typename boost::graph_traits<Tr>::vertex_descriptor>>
+incident_constrained(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 {
-  using V = typename Tr::vertex_descriptor;
+  using V = typename boost::graph_traits<Tr>::vertex_descriptor;
   const auto& tds = tr.tds();
-  std::vector<std::tuple<typename Tr::face_descriptor, int, V>> res;
+  std::vector<std::tuple<typename boost::graph_traits<Tr>::face_descriptor, int, V>> res;
   if(dimension(tds) == 1) {
     const auto f = face(v, tds);
     for(auto g : { f, neighbor(f, 1 - index(f, v, tds), tds) })
@@ -72,7 +72,7 @@ template <class Tr>
 struct Is_constrained_edge
 {
   const Tr* tr = nullptr;
-  bool operator()(typename Tr::edge_descriptor e) const { return is_constrained(e, *tr); }
+  bool operator()(typename boost::graph_traits<Tr>::edge_descriptor e) const { return is_constrained(e, *tr); }
 };
 } // namespace ICT_internal
 /// \endcond
@@ -348,18 +348,18 @@ using Indexed_constrained_Delaunay_triangulation_2 =
 namespace ICT_internal {
 
 template <class Tr>
-using Edge_vertices = std::pair<typename Tr::vertex_descriptor, typename Tr::vertex_descriptor>;
+using Edge_vertices = std::pair<typename boost::graph_traits<Tr>::vertex_descriptor, typename boost::graph_traits<Tr>::vertex_descriptor>;
 
 template <class Tr>
-bool same_direction(const Tr& tr, typename Tr::vertex_descriptor a,
-                    typename Tr::vertex_descriptor w, typename Tr::vertex_descriptor b)
+bool same_direction(const Tr& tr, typename boost::graph_traits<Tr>::vertex_descriptor a,
+                    typename boost::graph_traits<Tr>::vertex_descriptor w, typename boost::graph_traits<Tr>::vertex_descriptor b)
 {
   return ITR_internal::compare_xy(tr, point(a, tr), point(w, tr)) ==
          ITR_internal::compare_xy(tr, point(a, tr), point(b, tr));
 }
 
 template <class Tr>
-bool has_constrained_edge(typename Tr::vertex_descriptor w, const Tr& tr)
+bool has_constrained_edge(typename boost::graph_traits<Tr>::vertex_descriptor w, const Tr& tr)
 {
   const auto& tds = tr.tds();
   if(dimension(tds) == 1) {
@@ -382,7 +382,7 @@ void restore_delaunay(const std::vector<Edge_vertices<Tr>>& edges, Tr& tr)
 // edge (a, t) exists. Returns the new edges.
 template <class Tr>
 std::vector<Edge_vertices<Tr>>
-make_edge_by_flips(typename Tr::vertex_descriptor a, typename Tr::vertex_descriptor t,
+make_edge_by_flips(typename boost::graph_traits<Tr>::vertex_descriptor a, typename boost::graph_traits<Tr>::vertex_descriptor t,
                    const std::vector<Edge_vertices<Tr>>& crossed, Tr& tr)
 {
   using ITR_internal::orientation;
@@ -423,11 +423,11 @@ constexpr bool constructs_intersections =
 // vertices along the segment after a (existing vertices on the segment and
 // constructed intersection points), up to b.
 template <class Tr>
-void insert_segment(typename Tr::vertex_descriptor a, typename Tr::vertex_descriptor b, Tr& tr,
-                    std::vector<typename Tr::vertex_descriptor>& chain)
+void insert_segment(typename boost::graph_traits<Tr>::vertex_descriptor a, typename boost::graph_traits<Tr>::vertex_descriptor b, Tr& tr,
+                    std::vector<typename boost::graph_traits<Tr>::vertex_descriptor>& chain)
 {
-  using V = typename Tr::vertex_descriptor;
-  using F = typename Tr::face_descriptor;
+  using V = typename boost::graph_traits<Tr>::vertex_descriptor;
+  using F = typename boost::graph_traits<Tr>::face_descriptor;
   using Itag = typename Tr::Variant_type::Intersection_tag;
   using ITR_internal::orientation;
   auto& tds = tr.tds();
@@ -569,8 +569,8 @@ allow an intersection. The part of the constraint before the intersection
 may already be inserted; the triangulation stays valid.
 */
 template <class Tr>
-auto insert_constraint(typename Tr::vertex_descriptor va,
-                       typename Tr::vertex_descriptor vb, Tr& tr)
+auto insert_constraint(typename boost::graph_traits<Tr>::vertex_descriptor va,
+                       typename boost::graph_traits<Tr>::vertex_descriptor vb, Tr& tr)
 {
   static_assert(Tr::Variant_type::is_constrained_variant, "insert_constraint() needs a constrained variant");
   return tr.variant().insert_constraint(va, vb, tr);
@@ -596,7 +596,7 @@ triangulation the edges around are flipped to restore the constrained
 Delaunay property.
 */
 template <class Tr>
-void remove_constrained_edge(typename Tr::edge_descriptor e,
+void remove_constrained_edge(typename boost::graph_traits<Tr>::edge_descriptor e,
                              Tr& tr)
 {
   static_assert(!Tr::Variant_type::has_hierarchy, "with a constraint hierarchy, remove constraints by id");
@@ -620,8 +620,8 @@ restored around them. The vertices stay.
 Not for a `Constraint_hierarchy`, whose constraints are removed by id.
 */
 template <class Tr>
-void remove_constraint(typename Tr::vertex_descriptor va,
-                       typename Tr::vertex_descriptor vb,
+void remove_constraint(typename boost::graph_traits<Tr>::vertex_descriptor va,
+                       typename boost::graph_traits<Tr>::vertex_descriptor vb,
                        Tr& tr)
 {
   static_assert(Tr::Variant_type::is_constrained_variant && !Tr::Variant_type::has_hierarchy,
@@ -653,26 +653,26 @@ void remove_constraint(typename Tr::vertex_descriptor va,
 /// The constrained edges incident to `v`. The other vertex of such an edge
 /// `e` is `source(e, tr) == v ? target(e, tr) : source(e, tr)`.
 template <class Tr>
-std::vector<typename Tr::edge_descriptor>
-incident_constrained_edges(typename Tr::vertex_descriptor v,
+std::vector<typename boost::graph_traits<Tr>::edge_descriptor>
+incident_constrained_edges(typename boost::graph_traits<Tr>::vertex_descriptor v,
                            const Tr& tr)
 {
-  using H = typename Tr::halfedge_descriptor;
-  std::vector<typename Tr::edge_descriptor> res;
+  using H = typename boost::graph_traits<Tr>::halfedge_descriptor;
+  std::vector<typename boost::graph_traits<Tr>::edge_descriptor> res;
   for(const auto& [f, i, w] : ICT_internal::incident_constrained(v, tr)) res.push_back(edge(H(f, i), tr));
   return res;
 }
 
 /// Whether `v` is incident to a constrained edge.
 template <class Tr>
-bool are_there_incident_constraints(typename Tr::vertex_descriptor v,
+bool are_there_incident_constraints(typename boost::graph_traits<Tr>::vertex_descriptor v,
                                     const Tr& tr)
 { return !ICT_internal::incident_constrained(v, tr).empty(); }
 
 /// Removes the constraint flag of the edges incident to `v`, and restores the
 /// constrained Delaunay property around them. Not for a `Constraint_hierarchy`.
 template <class Tr>
-void remove_incident_constraints(typename Tr::vertex_descriptor v,
+void remove_incident_constraints(typename boost::graph_traits<Tr>::vertex_descriptor v,
                                  Tr& tr)
 {
   static_assert(Tr::Variant_type::is_constrained_variant && !Tr::Variant_type::has_hierarchy,
@@ -715,7 +715,7 @@ template <class Tr>
 struct Constrained_edge_map
 {
   /// \cond SKIP_IN_MANUAL
-  using key_type   = typename Tr::edge_descriptor;
+  using key_type   = typename boost::graph_traits<Tr>::edge_descriptor;
   using value_type = bool;
   using reference  = bool;
   using category   = boost::readable_property_map_tag;
