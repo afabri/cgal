@@ -15,7 +15,9 @@
 #include <CGAL/Indexed_triangulation_data_structure_2.h>
 #include <CGAL/Triangulation_structural_filtering_traits.h>
 #include <CGAL/spatial_sort.h>
+#include <CGAL/hilbert_sort.h>
 #include <CGAL/Spatial_sort_traits_adapter_2.h>
+#include <CGAL/property_map.h>
 #include <boost/property_map/function_property_map.hpp>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <CGAL/enum.h>
@@ -401,6 +403,10 @@ struct Triangulation_variant_base
   template <class Tr> bool is_hidden(typename boost::graph_traits<Tr>::vertex_descriptor, const Tr&) const { return false; }
   template <class Tr> bool is_constrained(typename boost::graph_traits<Tr>::face_descriptor, int, const Tr&) const { return false; }
   template <class Tr> bool check_validity(const Tr&, bool) const { return true; }
+
+  template <class Tr>
+  void after_reorder(const std::vector<typename boost::graph_traits<Tr>::vertex_descriptor>&,
+                     const std::vector<typename boost::graph_traits<Tr>::face_descriptor>&, Tr&) {}
   /// \endcond
 };
 
@@ -1518,6 +1524,92 @@ std::size_t insert(InputIterator first, InputIterator last, Tr& tr)
     insert_all(first, last);
   }
   return std::size_t(tr.tds().number_of_vertices()) - n;
+}
+/// @}
+
+/// \addtogroup PkgIndexedTriangulation2Storage
+/// @{
+
+/*!
+Renumbers the vertices and the faces so that elements close in the plane are
+close in memory: the vertices are sorted with `CGAL::hilbert_sort()` on their
+bare points, and the faces by the smallest new index of their finite
+vertices. The removed elements are discarded, as by
+\link CGAL::Indexed_triangulation_data_structure_2::collect_garbage() `collect_garbage()`\endlink.
+The triangulation is the same, with the same points, the same faces (the
+vertices of each face in the same order), and the same data of the variant
+(hidden vertices, constrained edges, constraints); in the plane, the
+infinite vertex keeps index 0.
+
+The vertex and face descriptors obtained before the call are invalidated.
+Property maps stay valid and their values move with their elements, but
+values which are vertex or face descriptors are not updated.
+
+It pays off on large triangulations which are traversed many times, after
+insertions in an order which is not spatially sorted, or after many removals.
+*/
+template <class Tr>
+void reorder(Tr& tr)
+{
+  using V = typename boost::graph_traits<Tr>::vertex_descriptor;
+  using F = typename boost::graph_traits<Tr>::face_descriptor;
+  using Point = typename Tr::Point;
+  using GT = typename Tr::Geom_traits;
+  using Point_2 = typename GT::Point_2;
+
+  auto& tds = tr.tds();
+  const std::size_t nv = tds.template capacity<V>(), nf = tds.template capacity<F>();
+
+  // 1. the vertices: the infinite vertex first, the others in Hilbert order
+  std::vector<V> vertices;
+  vertices.reserve(tds.number_of_vertices());
+  std::vector<V> sorted;
+  std::vector<Point_2> points;
+  sorted.reserve(tds.number_of_vertices());
+  points.reserve(tds.number_of_vertices());
+  for(V v : tds.vertices()) {
+    if constexpr(Tr::Space_type::has_infinite_vertex) {
+      if(v == tr.infinite_vertex()) { vertices.push_back(v); continue; }
+    }
+    sorted.push_back(v);
+    const Point p = get(tr.point_map(), v);
+    if constexpr(std::is_same_v<Point, Point_2>) points.push_back(p);
+    else points.push_back(tr.geom_traits().construct_point_2_object()(p));
+  }
+  std::vector<std::size_t> order(sorted.size());
+  for(std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+  using Pmap = typename Pointer_property_map<Point_2>::type;
+  hilbert_sort(order.begin(), order.end(),
+               Spatial_sort_traits_adapter_2<GT, Pmap>(make_property_map(points), tr.geom_traits()));
+  for(std::size_t i : order) vertices.push_back(sorted[i]);
+
+  std::vector<V> new_vertex(nv);
+  for(std::size_t i = 0; i < vertices.size(); ++i) new_vertex[vertices[i]] = V(typename Tr::size_type(i));
+
+  // 2. the faces, by the smallest new index of their finite vertices
+  constexpr std::size_t none = (std::numeric_limits<std::size_t>::max)();
+  std::vector<std::pair<std::size_t, F>> keyed;
+  keyed.reserve(tds.number_of_faces());
+  for(F f : tds.faces()) {
+    std::size_t key = none;
+    for(int i = 0; i < 3; ++i) {
+      const V v = tds.vertex(f, i);
+      if(v == V() || is_infinite(v, tr)) continue;
+      key = (std::min)(key, std::size_t(new_vertex[v]));
+    }
+    keyed.emplace_back(key, f);
+  }
+  std::sort(keyed.begin(), keyed.end());   // ties broken by the old index
+  std::vector<F> faces;
+  faces.reserve(keyed.size());
+  for(const auto& kf : keyed) faces.push_back(kf.second);
+
+  std::vector<F> new_face(nf);
+  for(std::size_t i = 0; i < faces.size(); ++i) new_face[faces[i]] = F(typename Tr::size_type(i));
+
+  // 3. the move, then the indices held by the variant
+  tds.reorder(vertices, faces);
+  tr.variant().after_reorder(new_vertex, new_face, tr);
 }
 /// @}
 

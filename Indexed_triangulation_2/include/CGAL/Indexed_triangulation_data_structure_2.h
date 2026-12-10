@@ -485,6 +485,55 @@ public:
     removed_vertices_ = removed_faces_ = 0;
   }
 
+  /// Renumbers the elements: `vertices[i]` gets index `i`, and `faces[i]`
+  /// index `i`, with all their properties. Every element which is not removed
+  /// appears once in `vertices` or `faces`; the removed elements are
+  /// discarded, as by \link CGAL::Indexed_triangulation_data_structure_2::collect_garbage() `collect_garbage()`\endlink.
+  /// Property maps stay valid; the internal properties are updated, the
+  /// values of the other properties which are indices are not.
+  void reorder(const std::vector<Vertex_index>& vertices, const std::vector<Face_index>& faces)
+  {
+    CGAL_precondition(vertices.size() == number_of_vertices() && faces.size() == number_of_faces());
+
+    // old index -> new index, null for the removed elements
+    std::vector<Vertex_index> vmap(vprops_.size());
+    std::vector<Face_index> fmap(fprops_.size());
+    for(std::size_t i = 0; i < vertices.size(); ++i) {
+      CGAL_precondition(has_valid_index(vertices[i]) && !is_removed(vertices[i]) && !vmap[vertices[i]].is_valid());
+      vmap[vertices[i]] = Vertex_index(size_type(i));
+    }
+    for(std::size_t i = 0; i < faces.size(); ++i) {
+      CGAL_precondition(has_valid_index(faces[i]) && !is_removed(faces[i]) && !fmap[faces[i]].is_valid());
+      fmap[faces[i]] = Face_index(size_type(i));
+    }
+
+    permute(vprops_, vmap, vertices.size());
+    permute(fprops_, fmap, faces.size());
+    vprops_.resize(vertices.size());
+    fprops_.resize(faces.size());
+
+    const Vertex_index null_v;
+    const Face_index null_f;
+    auto new_v = [&](Vertex_index v) { return (v.is_valid() && std::size_t(v) < vmap.size()) ? vmap[v] : null_v; };
+    auto new_f = [&](Face_index f) { return (f.is_valid() && std::size_t(f) < fmap.size()) ? fmap[f] : null_f; };
+
+    for(size_type i = 0; i < size_type(vprops_.size()); ++i) {
+      Vertex_index v(i);
+      vface_[v] = new_f(vface_[v]);
+    }
+    for(size_type i = 0; i < size_type(fprops_.size()); ++i) {
+      Face_index f(i);
+      for(int j = 0; j < 3; ++j) {
+        fvertices_[f][j] = new_v(fvertices_[f][j]);
+        fneighbors_[f][j] = new_f(fneighbors_[f][j]);
+      }
+    }
+
+    vfree_.clear();
+    ffree_.clear();
+    removed_vertices_ = removed_faces_ = 0;
+  }
+
   /// Removes all elements; user property maps are kept, and emptied.
   void clear()
   {
@@ -593,6 +642,24 @@ private:
   template <class I> using Container = Properties::Property_container<Self, I>;
   template <class I> Container<I>& container();
   template <class I> const Container<I>& container() const;
+
+  // Moves the element of index i to index map[i], for the elements with a
+  // valid image, and the others, in increasing order, after the `n` first
+  // indices. One swap per displaced element, following the cycles.
+  template <class I>
+  static void permute(Container<I>& c, const std::vector<I>& map, std::size_t n)
+  {
+    std::vector<std::size_t> dest(map.size());
+    std::size_t tail = n;
+    for(std::size_t i = 0; i < map.size(); ++i)
+      dest[i] = map[i].is_valid() ? std::size_t(map[i]) : tail++;
+    for(std::size_t i = 0; i < dest.size(); ++i)
+      while(dest[i] != i) {
+        const std::size_t j = dest[i];
+        c.swap(I(size_type(i)), I(size_type(j)));
+        std::swap(dest[i], dest[j]);
+      }
+  }
 
   template <class I, class T>
   bool is_internal(const Property_map<I, T>& pm) const

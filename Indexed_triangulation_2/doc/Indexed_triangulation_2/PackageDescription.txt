@@ -68,6 +68,9 @@
 /// \defgroup PkgIndexedTriangulation2Validity Validity
 /// \ingroup PkgIndexedTriangulation2Functions
 
+/// \defgroup PkgIndexedTriangulation2Storage Memory Layout
+/// \ingroup PkgIndexedTriangulation2Functions
+
 /*!
 \addtogroup PkgIndexedTriangulation2Ref
 \cgalPkgDescriptionBegin{Indexed 2D Triangulations,PkgIndexedTriangulation2}
@@ -149,5 +152,6 @@ The tags are shared with `Constrained_triangulation_2`, and defined in `<CGAL/ta
 - \link PkgIndexedTriangulation2Insertion Insertion \endlink: \link PkgIndexedTriangulation2Insertion `CGAL::insert()`\endlink, \link PkgIndexedTriangulation2Insertion `CGAL::restore_after_insertion()`\endlink
 - \link PkgIndexedTriangulation2Removal Removal \endlink: \link PkgIndexedTriangulation2Removal `CGAL::remove()`\endlink
 - \link PkgIndexedTriangulation2Constraints Constraints \endlink: \link PkgIndexedTriangulation2Constraints `CGAL::insert_constraint()`\endlink, \link PkgIndexedTriangulation2Constraints `CGAL::insert_polyline_constraint()`\endlink, \link PkgIndexedTriangulation2Constraints `CGAL::remove_constraint()`\endlink, \link PkgIndexedTriangulation2Constraints `CGAL::remove_incident_constraints()`\endlink, \link PkgIndexedTriangulation2Access `CGAL::is_constrained()`\endlink, \link PkgIndexedTriangulation2Constraints `CGAL::constrained_edge_map()`\endlink, `CGAL::Constrained_edge_map`, \link PkgIndexedTriangulation2Constraints `CGAL::constrained_edges()`\endlink, \link PkgIndexedTriangulation2Constraints `CGAL::incident_constrained_edges()`\endlink, `CGAL::Constraint_id`
+- \link PkgIndexedTriangulation2Storage Memory Layout \endlink: \link PkgIndexedTriangulation2Storage `CGAL::reorder()`\endlink
 - \link PkgIndexedTriangulation2Validity Validity \endlink: \link PkgIndexedTriangulation2Validity `CGAL::is_valid()`\endlink, \link PkgIndexedTriangulation2Validity `CGAL::is_delaunay()`\endlink, \link PkgIndexedTriangulation2Validity `CGAL::is_regular()`\endlink
 */

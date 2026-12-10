@@ -107,4 +107,14 @@ public:
   /// Checks the invariants of the variant.
   template <class Tr> bool check_validity(const Tr& tr, bool verbose) const;
   /// @}
+
+  /// \name Renumbering
+  /// @{
+
+  /// Called by \link PkgIndexedTriangulation2Storage `reorder(tr)`\endlink once the elements are
+  /// renumbered: the variant updates the indices it holds outside the internal
+  /// properties of the data structure. `new_vertex[v]` and `new_face[f]` are
+  /// the new indices of the vertex `v` and of the face `f`, null for removed elements.
+  template <class Tr> void after_reorder(const std::vector<V>& new_vertex, const std::vector<F>& new_face, Tr& tr);
+  /// @}
 };

@@ -326,6 +326,19 @@ and their slots reused. The steps are the same for every variant:
 
 Removal is implemented for `Plane_space`.
 
+\subsection ITR2_Triangulation_Layout Memory Layout
+
+The elements are stored in the order of their creation, and the slots of
+removed elements are reused. When the points are inserted in an order which
+is not spatially sorted, elements which are close in the triangulation end
+up far apart in memory, and every traversal (a walk, a loop over the
+neighbors of the vertices) pays for cache misses.
+\link PkgIndexedTriangulation2Insertion `insert(first, last, tr)`\endlink avoids this by sorting the points of a range.
+Otherwise, \link PkgIndexedTriangulation2Storage `reorder(tr)`\endlink renumbers the vertices in the order of
+`CGAL::hilbert_sort()` and the faces by their smallest vertex, which also
+discards the removed elements. The variant updates the indices it holds
+(\link TriangulationVariant_2::after_reorder() `after_reorder()`\endlink): the lists of hidden vertices, the vertices of the constraints.
+
 \subsection ITR2_Triangulation_Delaunay Example: a Delaunay Triangulation
 
 The example inserts points, attaches a label to each vertex with a property

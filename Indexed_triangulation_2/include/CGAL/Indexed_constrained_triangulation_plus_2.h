@@ -120,6 +120,23 @@ public:
     }
   }
 
+  // The vertices of the constraints, and the keys of the subconstraints, are
+  // indices: renumbered with the elements.
+  template <class Tr>
+  void after_reorder(const std::vector<V>& new_vertex, const std::vector<F>& new_face, Tr& tr)
+  {
+    Base::after_reorder(new_vertex, new_face, tr);
+    for(Node& n : nodes_)
+      n.v = (n.v != V() && std::size_t(n.v) < new_vertex.size()) ? new_vertex[n.v] : V();
+    std::unordered_map<std::uint64_t, std::vector<Context>> contexts;
+    contexts.reserve(contexts_.size());
+    for(auto& [k, cs] : contexts_) {
+      const Context& c = cs.front();
+      contexts.emplace(key(nodes_[c.node].v, nodes_[nodes_[c.node].next].v), std::move(cs));
+    }
+    contexts_.swap(contexts);
+  }
+
   // The vertex v, between the collinear subconstraints (a, v) and (v, b), is
   // removed: it is unlinked from every constraint going through it.
   template <class Tr>

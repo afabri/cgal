@@ -71,6 +71,16 @@ public:
 
   template <class Tr> bool is_hidden(V v, const Tr&) const { return hidden_face_[v] != F(); }
 
+  // The hidden lists are indices: renumbered with the elements.
+  template <class Tr>
+  void after_reorder(const std::vector<V>& new_vertex, const std::vector<F>& new_face, Tr& tr)
+  {
+    auto nv = [&](V v) { return v == V() ? v : new_vertex[v]; };
+    auto nf = [&](F f) { return f == F() ? f : new_face[f]; };
+    for(V v : tr.tds().vertices()) { hidden_face_[v] = nf(hidden_face_[v]); hidden_next_[v] = nv(hidden_next_[v]); }
+    for(F f : tr.tds().faces()) hidden_head_[f] = nv(hidden_head_[f]);
+  }
+
   // the face whose list contains the hidden vertex v
   F hiding_face(V v) const { return hidden_face_[v]; }
 
