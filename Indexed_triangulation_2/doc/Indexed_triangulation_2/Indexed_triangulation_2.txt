@@ -141,7 +141,9 @@ Removing an element only marks it; the slot is reused by the next creation,
 with default property values. \link CGAL::Indexed_triangulation_data_structure_2::collect_garbage() `collect_garbage()`\endlink compacts the arrays and
 keeps the relative order of the elements, so an element of index 0 which is
 never removed keeps index 0; `Plane_space` relies on this for its infinite
-vertex. A vertex without incident face is *isolated*: it is allowed by
+vertex. The internal properties are updated; the values of the other
+properties which are indices are not. For a triangulation, \link PkgIndexedTriangulation2Storage `collect_garbage(tr)`\endlink also lets the
+variant update the indices it holds. A vertex without incident face is *isolated*: it is allowed by
 \link PkgIndexedTriangulation2TDSFunctions `is_valid()`\endlink and not counted in the Euler relation. Regular triangulations
 store their hidden vertices this way.
 
@@ -336,7 +338,8 @@ neighbors of the vertices) pays for cache misses.
 \link PkgIndexedTriangulation2Insertion `insert(first, last, tr)`\endlink avoids this by sorting the points of a range.
 Otherwise, \link PkgIndexedTriangulation2Storage `reorder(tr)`\endlink renumbers the vertices in the order of
 `CGAL::hilbert_sort()` and the faces by their smallest vertex, which also
-discards the removed elements. The variant updates the indices it holds
+discards the removed elements, which \link PkgIndexedTriangulation2Storage `collect_garbage(tr)`\endlink does alone, keeping the
+order. Both let the variant update the indices it holds
 (\link TriangulationVariant_2::after_reorder() `after_reorder()`\endlink): the lists of hidden vertices, the vertices of the constraints.
 
 \subsection ITR2_Triangulation_Delaunay Example: a Delaunay Triangulation
@@ -559,7 +562,7 @@ constraint against its input polyline.
   of another constraint is not detected without the hierarchy.
 - The properties are stored in `CGAL::Properties::Property_container`, the
   container of `Surface_mesh`. It has no order-preserving compaction, so
-  \link CGAL::Indexed_triangulation_data_structure_2::collect_garbage() `collect_garbage()`\endlink compacts with element swaps, which copies values.
+  \link CGAL::Indexed_triangulation_data_structure_2::collect_garbage() `collect_garbage()`\endlink and \link CGAL::Indexed_triangulation_data_structure_2::reorder() `reorder()`\endlink move elements with swaps, which copies values.
   A move-aware `compact()` in the container would be cheaper.
 
 \subsection ITR2_Design_Roadmap Roadmap

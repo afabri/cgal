@@ -1,7 +1,7 @@
 // reorder(tr): the same triangulation, with its vertices in Hilbert order and
-// its faces sorted by their smallest vertex; the properties and the data of
-// the variants follow their elements, and the triangulation can be modified
-// afterwards.
+// its faces sorted by their smallest vertex; collect_garbage(tr): the same,
+// keeping the order. The properties and the data of the variants follow
+// their elements, and the triangulation can be modified afterwards.
 
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 #include <CGAL/Indexed_triangulation_2.h>
@@ -92,11 +92,11 @@ std::vector<Point> random_points(std::mt19937& rng, int n, int range)
   return pts;
 }
 
-// Reorders tr, and checks what does not depend on the variant: the same
-// vertices and faces, the user properties following their elements, the
-// layout, and the infinite vertex at index 0.
+// Reorders tr (or collects its garbage), and checks what does not depend on
+// the variant: the same vertices and faces, the user properties following
+// their elements, the layout, and the infinite vertex at index 0.
 template <class Tr>
-void reorder_and_check(Tr& tr)
+void reorder_and_check(Tr& tr, bool garbage_only = false)
 {
   using V = typename Tr::vertex_descriptor;
   using F = typename Tr::face_descriptor;
@@ -113,7 +113,8 @@ void reorder_and_check(Tr& tr)
   for(V v : vertices(tds)) { vlabel[v] = int(vk.size()); vk.push_back(key(v, tr)); }
   for(F f : faces(tds)) { flabel[f] = int(fk.size()); fk.push_back(face_key(f, tr)); }
 
-  CGAL::reorder(tr);
+  if(garbage_only) CGAL::collect_garbage(tr);
+  else CGAL::reorder(tr);
 
   CHECK(!tds.has_garbage());
   CHECK(tds.template capacity<V>() == tds.number_of_vertices());
@@ -127,6 +128,12 @@ void reorder_and_check(Tr& tr)
     CHECK(tr.infinite_vertex() == V(0));
     CHECK(vlabel[V(0)] >= 0 && vk[vlabel[V(0)]] == infinite_key);
   }
+  if(garbage_only) {
+    // the relative order is kept
+    int lv = -1, lf = -1;
+    for(V v : vertices(tds)) { CHECK(vlabel[v] > lv); lv = vlabel[v]; }
+    for(F f : faces(tds)) { CHECK(flabel[f] > lf); lf = flabel[f]; }
+  } else {
   // faces sorted by their smallest finite vertex
   std::size_t last = 0;
   for(F f : faces(tds)) {
@@ -137,6 +144,7 @@ void reorder_and_check(Tr& tr)
     }
     CHECK(m >= last);
     last = m;
+  }
   }
   CHECK(tds.remove_property_map(vlabel) && tds.remove_property_map(flabel));
   CHECK(is_valid(tr, true));
@@ -158,6 +166,7 @@ int main()
     std::set<Point> removed;
     for(std::size_t i = 0; i < 2000; ++i) { removed.insert(point(vs[i], dt)); remove(vs[i], dt); }
     CHECK(dt.tds().has_garbage());
+    { DT g = dt; reorder_and_check(g, true); CHECK(is_delaunay(g, true)); }
 
     const double before = path_length(dt);
     reorder_and_check(dt);
@@ -199,23 +208,34 @@ int main()
     std::vector<RT::vertex_descriptor> vs(vertices(rt).begin(), vertices(rt).end());
     std::shuffle(vs.begin(), vs.end(), rng);
     for(std::size_t i = 0; i < vs.size() / 4; ++i) remove(vs[i], rt);
-    std::map<Key, Face_key> hiding;
-    for(auto v : hidden_vertices(rt)) hiding[key(v, rt)] = face_key(hiding_face(v, rt), rt);
+    auto hiding_of = [](const RT& t) {
+      std::map<Key, Face_key> res;
+      for(auto v : hidden_vertices(t)) res[key(v, t)] = face_key(hiding_face(v, t), t);
+      return res;
+    };
+    const std::map<Key, Face_key> hiding = hiding_of(rt);
+    // removals, then insertions, after a garbage collection: the hidden lists
+    // must have been renumbered (tr.tds().collect_garbage() alone breaks them)
+    auto modify = [&rng](RT& t) {
+      std::vector<RT::vertex_descriptor> ws(vertices(t).begin(), vertices(t).end());
+      std::shuffle(ws.begin(), ws.end(), rng);
+      for(std::size_t i = 0; i < ws.size() / 4; ++i) remove(ws[i], t);
+      for(const Point& p : random_points(rng, 500, 1000)) insert(WPoint(p, int(rng() % 20000)), t);
+      CHECK(is_valid(t, true) && is_regular(t, true));
+    };
+    {
+      RT g = rt;
+      CHECK(g.tds().has_garbage());
+      reorder_and_check(g, true);
+      CHECK(is_regular(g, true) && hiding_of(g) == hiding);
+      modify(g);
+    }
     std::cout << "regular: " << CGAL::number_of_finite_vertices(rt) << " vertices, " << hiding.size() << " hidden ones\n";
     CHECK(hiding.size() > 100);
 
     reorder_and_check(rt);
-    CHECK(is_regular(rt, true));
-    std::map<Key, Face_key> hiding_after;
-    for(auto v : hidden_vertices(rt)) hiding_after[key(v, rt)] = face_key(hiding_face(v, rt), rt);
-    CHECK(hiding_after == hiding);
-
-    // removals reinsert the hidden vertices of the faces around
-    std::vector<RT::vertex_descriptor> ws(vertices(rt).begin(), vertices(rt).end());
-    std::shuffle(ws.begin(), ws.end(), rng);
-    for(std::size_t i = 0; i < ws.size() / 4; ++i) remove(ws[i], rt);
-    for(const Point& p : random_points(rng, 500, 1000)) insert(WPoint(p, int(rng() % 20000)), rt);
-    CHECK(is_valid(rt, true) && is_regular(rt, true));
+    CHECK(is_regular(rt, true) && hiding_of(rt) == hiding);
+    modify(rt);   // removals reinsert the hidden vertices of the faces around
     reorder_and_check(rt);
     CHECK(is_regular(rt, true));
   }
@@ -241,6 +261,8 @@ int main()
       return res;
     };
     const auto before = constrained();
+    CHECK(cdt.tds().has_garbage());
+    { CDT g = cdt; reorder_and_check(g, true); CHECK(constrained_edges(g).size() == before.size() && is_delaunay(g, true)); }
     reorder_and_check(cdt);
     CHECK(constrained() == before && is_delaunay(cdt, true));
     insert_constraint(Point(600, 0), Point(1000, 300), cdt);   // crossing nothing
@@ -272,7 +294,7 @@ int main()
       const auto v = *std::next(CGAL::vertices(tr).begin(), rng() % 1000);
       if(incident_constrained_edges(v, tr).empty()) remove(v, tr);
     }
-    auto constraint_points = [&tr, &ids] {
+    auto constraint_points = [&ids](const CDTP& tr) {
       std::vector<std::vector<Point>> res;
       for(auto id : ids) {
         res.emplace_back();
@@ -280,16 +302,26 @@ int main()
       }
       return res;
     };
-    const auto before = constraint_points();
-    reorder_and_check(tr);
-    CHECK(constraint_points() == before);
+    const auto before = constraint_points(tr);
     // an edge split looks the subconstraint up by its vertices
-    const auto on = insert(Point(501, 510), tr);
-    const auto vs = vertices_in_constraint(ids.back(), tr);
-    CHECK(std::find(vs.begin(), vs.end(), on) != vs.end());
-    CHECK(is_valid(tr, true));
-    for(auto id : ids) { remove_constraint(id, tr); CHECK(is_valid(tr, true)); }
-    CHECK(constrained_edges(tr).empty());
+    auto modify = [&ids](CDTP& t) {
+      const auto on = insert(Point(501, 510), t);
+      const auto vs = vertices_in_constraint(ids.back(), t);
+      CHECK(std::find(vs.begin(), vs.end(), on) != vs.end());
+      CHECK(is_valid(t, true));
+      for(auto id : ids) { remove_constraint(id, t); CHECK(is_valid(t, true)); }
+      CHECK(constrained_edges(t).empty());
+    };
+    CHECK(tr.tds().has_garbage());
+    {
+      CDTP g = tr;
+      reorder_and_check(g, true);
+      CHECK(constraint_points(g) == before);
+      modify(g);
+    }
+    reorder_and_check(tr);
+    CHECK(constraint_points(tr) == before);
+    modify(tr);
     std::cout << "constraint hierarchy ok\n";
   }
 

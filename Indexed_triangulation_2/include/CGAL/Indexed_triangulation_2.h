@@ -1527,6 +1527,28 @@ std::size_t insert(InputIterator first, InputIterator last, Tr& tr)
 }
 /// @}
 
+/// \cond SKIP_IN_MANUAL
+namespace ITR_internal {
+
+// vertices[i] and faces[i] get index i; then the variant updates its indices
+template <class Tr>
+void renumber(const std::vector<typename boost::graph_traits<Tr>::vertex_descriptor>& vertices,
+              const std::vector<typename boost::graph_traits<Tr>::face_descriptor>& faces, Tr& tr)
+{
+  using V = typename boost::graph_traits<Tr>::vertex_descriptor;
+  using F = typename boost::graph_traits<Tr>::face_descriptor;
+  auto& tds = tr.tds();
+  std::vector<V> new_vertex(tds.template capacity<V>());
+  std::vector<F> new_face(tds.template capacity<F>());
+  for(std::size_t i = 0; i < vertices.size(); ++i) new_vertex[vertices[i]] = V(typename Tr::size_type(i));
+  for(std::size_t i = 0; i < faces.size(); ++i) new_face[faces[i]] = F(typename Tr::size_type(i));
+  tds.reorder(vertices, faces);
+  tr.variant().after_reorder(new_vertex, new_face, tr);
+}
+
+} // namespace ITR_internal
+/// \endcond
+
 /// \addtogroup PkgIndexedTriangulation2Storage
 /// @{
 
@@ -1558,7 +1580,7 @@ void reorder(Tr& tr)
   using Point_2 = typename GT::Point_2;
 
   auto& tds = tr.tds();
-  const std::size_t nv = tds.template capacity<V>(), nf = tds.template capacity<F>();
+  const std::size_t nv = tds.template capacity<V>();
 
   // 1. the vertices: the infinite vertex first, the others in Hilbert order
   std::vector<V> vertices;
@@ -1604,12 +1626,29 @@ void reorder(Tr& tr)
   faces.reserve(keyed.size());
   for(const auto& kf : keyed) faces.push_back(kf.second);
 
-  std::vector<F> new_face(nf);
-  for(std::size_t i = 0; i < faces.size(); ++i) new_face[faces[i]] = F(typename Tr::size_type(i));
+  ITR_internal::renumber(vertices, faces, tr);
+}
 
-  // 3. the move, then the indices held by the variant
-  tds.reorder(vertices, faces);
-  tr.variant().after_reorder(new_vertex, new_face, tr);
+/*!
+Compacts the arrays of the data structure, as
+\link CGAL::Indexed_triangulation_data_structure_2::collect_garbage() `tr.tds().collect_garbage()`\endlink, keeping the relative
+order of the elements, and updates the indices held by the variant (the
+lists of hidden vertices, the vertices of the constraints), which the data
+structure alone cannot do. In the plane, the infinite vertex keeps index 0.
+
+The vertex and face descriptors obtained before the call are invalidated.
+Property maps stay valid and their values move with their elements, but
+values which are vertex or face descriptors are not updated.
+*/
+template <class Tr>
+void collect_garbage(Tr& tr)
+{
+  using V = typename boost::graph_traits<Tr>::vertex_descriptor;
+  using F = typename boost::graph_traits<Tr>::face_descriptor;
+  const auto& tds = tr.tds();
+  if(!tds.has_garbage()) return;
+  ITR_internal::renumber(std::vector<V>(tds.vertices().begin(), tds.vertices().end()),
+                         std::vector<F>(tds.faces().begin(), tds.faces().end()), tr);
 }
 /// @}
 

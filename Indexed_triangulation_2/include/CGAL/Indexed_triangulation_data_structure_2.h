@@ -438,51 +438,16 @@ public:
   /// Compacts the arrays, keeping the relative order of the elements: an
   /// element which is never removed and has index 0 keeps index 0 (this is
   /// what `Plane_space` relies on for its infinite vertex). The indices of
-  /// the other elements may change; property maps stay valid, but property
-  /// values which are indices are not updated.
+  /// the other elements may change; property maps stay valid, the internal
+  /// properties are updated, but the values of the other properties which are
+  /// indices are not. For the data structure of a triangulation, call
+  /// \link PkgIndexedTriangulation2Storage `collect_garbage(tr)`\endlink instead, which also updates the indices
+  /// held by the variant.
   void collect_garbage()
   {
     if(!has_garbage()) return;
-
-    const Vertex_index null_v;
-    const Face_index null_f;
-
-    std::vector<Vertex_index> vmap(vprops_.size());
-    std::vector<Face_index> fmap(fprops_.size());
-    std::vector<std::size_t> vkept, fkept;
-    vkept.reserve(number_of_vertices());
-    fkept.reserve(number_of_faces());
-
-    for(std::size_t i = 0; i < vprops_.size(); ++i)
-      if(!vremoved_[Vertex_index(size_type(i))]) { vmap[i] = Vertex_index(size_type(vkept.size())); vkept.push_back(i); }
-    for(std::size_t i = 0; i < fprops_.size(); ++i)
-      if(!fremoved_[Face_index(size_type(i))]) { fmap[i] = Face_index(size_type(fkept.size())); fkept.push_back(i); }
-
-    // Order-preserving compaction: kept[n] >= n and kept is increasing, so
-    // swapping n with kept[n] in increasing n never touches a pending element.
-    for(std::size_t n = 0; n < vkept.size(); ++n) if(vkept[n] != n) vprops_.swap(n, vkept[n]);
-    for(std::size_t n = 0; n < fkept.size(); ++n) if(fkept[n] != n) fprops_.swap(n, fkept[n]);
-    vprops_.resize(vkept.size());
-    fprops_.resize(fkept.size());
-
-    auto new_v = [&](Vertex_index v) { return (v.is_valid() && std::size_t(v) < vmap.size()) ? vmap[v] : null_v; };
-    auto new_f = [&](Face_index f) { return (f.is_valid() && std::size_t(f) < fmap.size()) ? fmap[f] : null_f; };
-
-    for(size_type i = 0; i < size_type(vprops_.size()); ++i) {
-      Vertex_index v(i);
-      vface_[v] = new_f(vface_[v]);
-    }
-    for(size_type i = 0; i < size_type(fprops_.size()); ++i) {
-      Face_index f(i);
-      for(int j = 0; j < 3; ++j) {
-        fvertices_[f][j] = new_v(fvertices_[f][j]);
-        fneighbors_[f][j] = new_f(fneighbors_[f][j]);
-      }
-    }
-
-    vfree_.clear();
-    ffree_.clear();
-    removed_vertices_ = removed_faces_ = 0;
+    reorder(std::vector<Vertex_index>(vertices().begin(), vertices().end()),
+            std::vector<Face_index>(faces().begin(), faces().end()));
   }
 
   /// Renumbers the elements: `vertices[i]` gets index `i`, and `faces[i]`

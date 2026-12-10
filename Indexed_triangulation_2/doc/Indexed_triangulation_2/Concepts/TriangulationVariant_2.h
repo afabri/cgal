@@ -111,7 +111,7 @@ public:
   /// \name Renumbering
   /// @{
 
-  /// Called by \link PkgIndexedTriangulation2Storage `reorder(tr)`\endlink once the elements are
+  /// Called by \link PkgIndexedTriangulation2Storage `reorder(tr)`\endlink and \link PkgIndexedTriangulation2Storage `collect_garbage(tr)`\endlink once the elements are
   /// renumbered: the variant updates the indices it holds outside the internal
   /// properties of the data structure. `new_vertex[v]` and `new_face[f]` are
   /// the new indices of the vertex `v` and of the face `f`, null for removed elements.
