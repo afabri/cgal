@@ -13,6 +13,8 @@
 #include <CGAL/license/Indexed_triangulation_2.h>
 
 #include <CGAL/Indexed_triangulation_data_structure_2.h>
+#include <CGAL/Triangulation_structural_filtering_traits.h>
+#include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <CGAL/enum.h>
 #include <CGAL/use.h>
 #include <CGAL/Iterator_range.h>
@@ -22,6 +24,7 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
+#include <tuple>
 #include <random>
 #include <type_traits>
 #include <utility>
@@ -236,6 +239,77 @@ walk(const typename Tr::Point& p, const Tr& tr,
   if(zeros == 0) return { Locate_type::FACE, f, -1, off };
   if(zeros == 1) return { Locate_type::EDGE, f, zero_i, off };
   return { Locate_type::VERTEX, f, nonzero_i, off };
+}
+
+// Whether `r` is to the right of the line (p, q), evaluated in `double` on
+// the approximations of the points: a guess, which may be wrong for
+// nearly collinear points. Used only by `inexact_walk()`.
+template <class Tr, class P>
+bool inexact_right_turn(const Tr& tr, const P& p, const P& q, const P& r)
+{
+  const auto& bp = bare(tr, p);
+  const auto& bq = bare(tr, q);
+  const auto& br = bare(tr, r);
+  using B = std::decay_t<decltype(bp)>;
+  internal::Static_filters_predicates::Get_approx<B> approx;
+  const double px = to_double(approx(bp).x()), py = to_double(approx(bp).y());
+  const double qx = to_double(approx(bq).x()), qy = to_double(approx(bq).y());
+  const double rx = to_double(approx(br).x()), ry = to_double(approx(br).y());
+  return (qx - px) * (ry - py) - (qy - py) * (rx - px) < 0;
+}
+
+// The same walk as `walk()`, with inexact orientations: it only brings the
+// start of the exact walk close to the query point. Without exact
+// predicates it could cycle, so it stops after `max_steps` faces. It stops
+// too when entering an infinite face. Returns the face and its frame.
+template <class Tr>
+std::pair<typename Tr::face_descriptor, typename Tr::Offset>
+inexact_walk(const typename Tr::Point& p, const Tr& tr,
+             typename Tr::face_descriptor f, typename Tr::Offset off, int max_steps = 2500)
+{
+  using F = typename Tr::face_descriptor;
+  const auto& tds = tr.tds();
+  const auto& space = tr.space();
+
+  std::minstd_rand rng(std::uint32_t(f) + 1);
+  F prev;
+  for(int step = 0; step < max_steps && !is_infinite(f, tr); ++step) {
+    decltype(auto) q = space.translate(p, off, tr);
+    const int first = int(rng() % 3);
+    bool moved = false;
+    for(int k = 0; k < 3 && !moved; ++k) {
+      const int i = (first + k) % 3;
+      const F n = neighbor(f, i, tds);
+      if(n == prev) continue;
+      if(inexact_right_turn(tr, point(f, ccw(i), tr), point(f, cw(i), tr), q)) {
+        off = space.offset_to_neighbor(off, f, i, tr);
+        prev = f;
+        f = n;
+        moved = true;
+      }
+    }
+    if(!moved) break;
+  }
+  return { f, off };
+}
+
+// Location in dimension 2: with a kernel for which it pays (the one of
+// `Triangulation_structural_filtering_traits`, as for `Triangulation_2`),
+// an inexact walk first, then the exact walk from where it stopped. The
+// exact walk alone decides the result.
+template <class Tr>
+Locate_result<typename Tr::face_descriptor, typename Tr::Offset>
+locate_in_dimension_2(const typename Tr::Point& p, const Tr& tr,
+                      typename Tr::face_descriptor f, typename Tr::Offset off)
+{
+  using Filtering = typename Triangulation_structural_filtering_traits<typename Tr::Geom_traits>::Use_structural_filtering_tag;
+  if constexpr(Filtering::value) {
+    std::tie(f, off) = inexact_walk(p, tr, f, off);
+    // an infinite face is a guess too: start from its finite neighbor
+    if(is_infinite(f, tr))
+      f = neighbor(f, index(f, typename Tr::vertex_descriptor(0), tr.tds()), tr.tds());
+  }
+  return walk(p, tr, f, off);
 }
 
 } // namespace ITR_internal
@@ -486,7 +560,7 @@ public:
       F f = (hint != F() && tds.has_valid_index(hint) && !tds.is_removed(hint))
               ? hint : face(typename boost::graph_traits<Tr>::vertex_descriptor(0), tds);
       if(is_infinite(f, tr)) f = neighbor(f, index(f, typename boost::graph_traits<Tr>::vertex_descriptor(0), tds), tds);
-      return ITR_internal::walk(p, tr, f, Offset());
+      return ITR_internal::locate_in_dimension_2(p, tr, f, Offset());
     }
     }
   }

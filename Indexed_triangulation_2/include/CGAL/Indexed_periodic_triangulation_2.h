@@ -266,7 +266,7 @@ public:
     CGAL_precondition(xmin_ <= p.x() && p.x() < xmin_ + c_ && ymin_ <= p.y() && p.y() < ymin_ + c_);
     const F start = (hint != F() && tds.has_valid_index(hint) && !tds.is_removed(hint))
                       ? hint : *faces(tds).begin();
-    return ITR_internal::walk(p, tr, start, Offset());
+    return ITR_internal::locate_in_dimension_2(p, tr, start, Offset());
   }
 
   template <class Tr, class Visitor>
