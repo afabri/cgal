@@ -556,8 +556,9 @@ constraint against its input polyline.
   is missing).
 - There is no space for the sphere yet. It would be a space without infinite
   vertex, with a property `"f:ghost"` maintained by its visitor.
-- The hierarchy combined with a regular triangulation, and constraints on the
-  torus, are not supported.
+- Constrained regular triangulations (constraints with weighted points), with
+  or without the constraint hierarchy, and constraints on the torus, are not
+  supported.
 - Under `No_constraint_intersection_tag`, a constraint ending in the interior
   of another constraint is not detected without the hierarchy.
 - The properties are stored in `CGAL::Properties::Property_container`, the
