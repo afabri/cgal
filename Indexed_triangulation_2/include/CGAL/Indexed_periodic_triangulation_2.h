@@ -54,7 +54,7 @@ with period \f$ c \f$.
   may use different frames; the frame change between two adjacent faces is
   read on a shared vertex.
 - The offsets follow the combinatorial operations through the data structure
-  visitor of the space: `insert_in_face()`, `insert_in_edge()` and `flip()`
+  visitor of the space: \link PkgIndexedTriangulation2TDSOperations `insert_in_face()`\endlink, \link PkgIndexedTriangulation2TDSOperations `insert_in_edge()`\endlink and \link PkgIndexedTriangulation2TDSOperations `flip()`\endlink
   are the operations of the data structure, not copies.
 - The triangulation starts with a \f$ k \times k \f$ grid of dummy points
   (\f$ k \geq 3 \f$, 4 by default), whose Delaunay triangulation in the
@@ -64,10 +64,10 @@ with period \f$ c \f$.
   replaces the 9-sheeted covering of `Periodic_2_triangulation_2`, at the
   price of the dummy vertices, which vertex removal will remove.
 
-`point(f, i, tr)` constructs translated points. With a kernel whose
+\link PkgIndexedTriangulation2Access `point(f, i, tr)`\endlink constructs translated points. With a kernel whose
 constructions are not exact, the predicates should instead take (point,
 offset) pairs, as the traits of `Periodic_2_triangulation_2` do: only
-`point_in_face()`, `point_across()` and `translate()` would change. With
+`point_in_face()`, \link PkgIndexedTriangulation2Access `point_across()`\endlink and `translate()` would change. With
 double coordinates, points whose coordinates are multiples of a power of 2
 dividing the period are translated exactly.
 

@@ -83,11 +83,11 @@ public:
   /// Called once the hole of a removal is filled, with the edges of the hole
   /// (constrained Delaunay triangulations: Lawson flips from them).
   template <class Tr> void after_hole_filled(const std::vector<std::pair<V, V>>& edges, Tr& tr);
-  /// Called last, with the result of `before_removal()`.
+  /// Called last, with the result of \link TriangulationVariant_2::before_removal() `before_removal()`\endlink.
   template <class Tr> void after_removal(std::optional<std::pair<V, V>> merge, Tr& tr);
   /// The data to keep when the dimension decreases and the data structure is rebuilt.
   template <class Tr> unspecified_type extract_for_rebuild(Tr& tr);
-  /// Restores the data kept by `extract_for_rebuild()`.
+  /// Restores the data kept by \link TriangulationVariant_2::extract_for_rebuild() `extract_for_rebuild()`\endlink.
   template <class Tr, class State> void restore_after_rebuild(Tr& tr, const State& state);
   /// Removes the hidden vertex `v` from the data of the variant.
   template <class Tr> void remove_hidden(V v, Tr& tr);

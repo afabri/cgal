@@ -578,7 +578,7 @@ auto insert_constraint(typename Tr::vertex_descriptor va,
 
 /*!
 Inserts the points `p` and `q`, and the constraint between them. Returns
-what `insert_constraint(va, vb, tr)` returns for their vertices.
+what \link PkgIndexedTriangulation2Constraints `insert_constraint(va, vb, tr)`\endlink returns for their vertices.
 */
 template <class Tr>
 auto insert_constraint(const typename Tr::Point& p,
@@ -647,7 +647,7 @@ void remove_constraint(typename Tr::vertex_descriptor va,
 
 /// \name Convenience Functions
 /// These functions are written with the graph view of the triangulation and
-/// `is_constrained(e, tr)`; they work in dimension 1 too.
+/// \link PkgIndexedTriangulation2Access `is_constrained(e, tr)`\endlink; they work in dimension 1 too.
 /// @{
 
 /// The constrained edges incident to `v`. The other vertex of such an edge
@@ -686,8 +686,8 @@ void remove_incident_constraints(typename Tr::vertex_descriptor v,
     if(dimension(tr) == 2) ITR_internal::lawson_flips(freed, tr);
 }
 
-/// The constrained edges, each one once: the edges of `edges(tr)` for which
-/// `is_constrained(e, tr)`.
+/// The constrained edges, each one once: the edges of \link PkgIndexedTriangulation2Graph `edges(tr)`\endlink for which
+/// \link PkgIndexedTriangulation2Access `is_constrained(e, tr)`\endlink.
 template <class Tr>
 Iterator_range<boost::filter_iterator<
   ICT_internal::Is_constrained_edge<Tr>,
@@ -707,7 +707,7 @@ constrained_edges(const Tr& tr)
 A readable property map telling whether an edge is constrained, for the BGL
 and Polygon Mesh Processing functions taking an `edge_is_constrained_map`
 named parameter. Its key type is the edge descriptor and its value type
-`bool`. Obtained with `constrained_edge_map(tr)`.
+`bool`. Obtained with \link PkgIndexedTriangulation2Constraints `constrained_edge_map(tr)`\endlink.
 
 \cgalModels{ReadablePropertyMap}
 */

@@ -229,7 +229,7 @@ public:
   using Halfedge_index = ITDS_2_internal::Halfedge_index;
   /// The edge index. It holds one of the two halfedges of the edge,
   /// `e.halfedge()`, and compares equal to the edge index made from the other
-  /// one. Edge indices are obtained with `edge(h, tds)`.
+  /// one. Edge indices are obtained with \link PkgIndexedTriangulation2TDSGraph `edge(h, tds)`\endlink.
   using Edge_index     = ITDS_2_internal::Edge_index;
 
   /// The property map of the property of value type `T` attached to the
@@ -729,7 +729,7 @@ inline bool has_neighbor(ITDS_2::Face_index f, ITDS_2::Face_index n, const ITDS_
 }
 
 /// The index of `v` in `f`.
-/// \pre `has_vertex(f, v, tds)`
+/// \pre \link PkgIndexedTriangulation2TDSFunctions `has_vertex(f, v, tds)`\endlink
 inline int index(ITDS_2::Face_index f, ITDS_2::Vertex_index v, const ITDS_2& tds)
 {
   if(tds.vertex(f, 0) == v) return 0;
@@ -739,7 +739,7 @@ inline int index(ITDS_2::Face_index f, ITDS_2::Vertex_index v, const ITDS_2& tds
 }
 
 /// The index of the neighbor `n` of `f`.
-/// \pre `has_neighbor(f, n, tds)`
+/// \pre \link PkgIndexedTriangulation2TDSFunctions `has_neighbor(f, n, tds)`\endlink
 inline int index(ITDS_2::Face_index f, ITDS_2::Face_index n, const ITDS_2& tds)
 {
   if(tds.neighbor(f, 0) == n) return 0;
@@ -748,7 +748,7 @@ inline int index(ITDS_2::Face_index f, ITDS_2::Face_index n, const ITDS_2& tds)
   return 2;
 }
 
-/// The index of `f` in `neighbor(f, i, tds)`. It is found through a shared
+/// The index of `f` in \link PkgIndexedTriangulation2TDSFunctions `neighbor(f, i, tds)`\endlink. It is found through a shared
 /// vertex, so it is correct even when the two faces share two edges.
 /// \pre `dimension(tds) >= 1`
 inline int mirror_index(ITDS_2::Face_index f, int i, const ITDS_2& tds)
@@ -763,7 +763,7 @@ inline int mirror_index(ITDS_2::Face_index f, int i, const ITDS_2& tds)
   return ccw(index(n, tds.vertex(f, ccw(i)), tds));
 }
 
-/// The vertex of `neighbor(f, i, tds)` opposite to `f`.
+/// The vertex of \link PkgIndexedTriangulation2TDSFunctions `neighbor(f, i, tds)`\endlink opposite to `f`.
 inline ITDS_2::Vertex_index mirror_vertex(ITDS_2::Face_index f, int i, const ITDS_2& tds)
 {
   return tds.vertex(tds.neighbor(f, i), mirror_index(f, i, tds));
@@ -855,14 +855,14 @@ vertices_around_vertex(Vertex_index v, const Indexed_triangulation_data_structur
 /// The data structure as a graph of the \ref PkgBGL "CGAL BGL package". In
 /// dimension 2 it is a closed surface: every halfedge has a face, and there is
 /// no border. In dimension 1 the edges are the faces of the data structure,
-/// as halfedges `Halfedge_index(f, 2)`, and only `vertices()`, `edges()`,
-/// `source()` and `target()` of an edge are defined. The functions on
+/// as halfedges `Halfedge_index(f, 2)`, and only \link PkgIndexedTriangulation2TDSFunctions `vertices()`\endlink, \link PkgIndexedTriangulation2TDSGraph `edges()`\endlink,
+/// \link PkgIndexedTriangulation2TDSGraph `source()`\endlink and \link PkgIndexedTriangulation2TDSGraph `target()`\endlink of an edge are defined. The functions on
 /// halfedges require dimension 2.
 ///
 /// The functions below are the ones a model of the graph concepts provides;
-/// circulation around a vertex or a face (`halfedges_around_target()`,
-/// `faces_around_target()`, `vertices_around_target()`, ...),
-/// `adjacent_vertices()` and the other higher-level functions come from the
+/// circulation around a vertex or a face (\link CGAL::halfedges_around_target() `halfedges_around_target()`\endlink,
+/// \link CGAL::faces_around_target() `faces_around_target()`\endlink, \link CGAL::vertices_around_target() `vertices_around_target()`\endlink, ...),
+/// \link CGAL::adjacent_vertices() `adjacent_vertices()`\endlink and the other higher-level functions come from the
 /// BGL package, written once for all models.
 /// @{
 
@@ -901,13 +901,13 @@ inline ITDS_2::Edge_index edge(ITDS_2::Halfedge_index h, const ITDS_2& tds)
 /// The halfedge `e` was made from.
 inline ITDS_2::Halfedge_index halfedge(ITDS_2::Edge_index e, const ITDS_2&) { return e.halfedge(); }
 
-/// The source of `e`: the source of `halfedge(e, tds)`.
+/// The source of `e`: the source of \link PkgIndexedTriangulation2TDSGraph `halfedge(e, tds)`\endlink.
 inline ITDS_2::Vertex_index source(ITDS_2::Edge_index e, const ITDS_2& tds) { return source(e.halfedge(), tds); }
 
-/// The target of `e`: the target of `halfedge(e, tds)`.
+/// The target of `e`: the target of \link PkgIndexedTriangulation2TDSGraph `halfedge(e, tds)`\endlink.
 inline ITDS_2::Vertex_index target(ITDS_2::Edge_index e, const ITDS_2& tds) { return target(e.halfedge(), tds); }
 
-/// A halfedge with target `v`, in `face(v, tds)`; the null halfedge for an isolated vertex.
+/// A halfedge with target `v`, in \link PkgIndexedTriangulation2TDSFunctions `face(v, tds)`\endlink; the null halfedge for an isolated vertex.
 /// \pre `dimension(tds) == 2`
 inline ITDS_2::Halfedge_index halfedge(ITDS_2::Vertex_index v, const ITDS_2& tds)
 {
@@ -1143,9 +1143,9 @@ edge(ITDS_2::Vertex_index u, ITDS_2::Vertex_index v, const ITDS_2& tds)
 /// \pre `dimension(tds) == 2`
 inline ITDS_2::size_type degree(ITDS_2::Vertex_index v, const ITDS_2& tds)
 { return ITDS_2_internal::vertex_degree(v, tds); }
-/// Same as `degree(v, tds)`.
+/// Same as \link PkgIndexedTriangulation2TDSGraph `degree(v, tds)`\endlink.
 inline ITDS_2::size_type out_degree(ITDS_2::Vertex_index v, const ITDS_2& tds) { return degree(v, tds); }
-/// Same as `degree(v, tds)`.
+/// Same as \link PkgIndexedTriangulation2TDSGraph `degree(v, tds)`\endlink.
 inline ITDS_2::size_type in_degree(ITDS_2::Vertex_index v, const ITDS_2& tds)  { return degree(v, tds); }
 
 /// The edges incident to `v`, with `v` as source.
@@ -1227,8 +1227,8 @@ template <> struct graph_has_property<Indexed_triangulation_data_structure_2, bo
 
 /// The index property maps, for the tags `boost::vertex_index`,
 /// `boost::halfedge_index`, `boost::edge_index` and `boost::face_index`: the
-/// index of a descriptor, smaller than `num_vertices()`, `num_halfedges()`,
-/// `num_edges()` and `num_faces()`. The index of an edge is the smaller index
+/// index of a descriptor, smaller than \link PkgIndexedTriangulation2TDSFunctions `num_vertices()`\endlink, \link PkgIndexedTriangulation2TDSGraph `num_halfedges()`\endlink,
+/// \link PkgIndexedTriangulation2TDSGraph `num_edges()`\endlink and \link PkgIndexedTriangulation2TDSFunctions `num_faces()`\endlink. The index of an edge is the smaller index
 /// of its two halfedges.
 template <class Tag, std::enable_if_t<ITDS_2_internal::Is_index_tag<Tag>::value, int> = 0>
 typename boost::property_map<ITDS_2, Tag>::const_type get(Tag, const ITDS_2&) { return {}; }

@@ -31,9 +31,9 @@ public:
   /// The face descriptor.
   typedef unspecified_type Face_index;
   /// The halfedge descriptor, constructible from a face and an index in 0, 1, 2,
-  /// with the member functions `face()` and `index()`.
+  /// with the member functions `face()` and \link PkgIndexedTriangulation2TDSFunctions `index()`\endlink.
   typedef unspecified_type Halfedge_index;
-  /// The edge descriptor, with the member function `halfedge()`.
+  /// The edge descriptor, with the member function \link PkgIndexedTriangulation2TDSGraph `halfedge()`\endlink.
   typedef unspecified_type Edge_index;
   /// Size type.
   typedef unspecified_type size_type;

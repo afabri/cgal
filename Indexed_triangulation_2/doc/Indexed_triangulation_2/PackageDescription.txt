@@ -36,11 +36,11 @@
 /// The free functions operating on `CGAL::Indexed_triangulation_2`. As for the
 /// functions of the BGL package, they are function templates on the type `Tr`
 /// of the triangulation, `CGAL::Indexed_triangulation_2<GT, TDS, Variant, Space>`
-/// for any template arguments: `hidden_vertices()`, `hiding_face()` and
-/// `is_regular()` need a `CGAL::Regular_triangulation_variant`, the functions on
+/// for any template arguments: \link PkgIndexedTriangulation2Access `hidden_vertices()`\endlink, \link PkgIndexedTriangulation2Access `hiding_face()`\endlink and
+/// \link PkgIndexedTriangulation2Validity `is_regular()`\endlink need a `CGAL::Regular_triangulation_variant`, the functions on
 /// constraints a constrained variant, and the functions on constraint ids a
-/// `CGAL::Constraint_hierarchy`. `is_valid()` takes the triangulation type
-/// itself, as `CGAL::is_valid(const T&)` would otherwise make `is_valid(tr)`
+/// `CGAL::Constraint_hierarchy`. \link PkgIndexedTriangulation2Validity `is_valid()`\endlink takes the triangulation type
+/// itself, as the function template `is_valid` of `<CGAL/utils.h>` would otherwise make \link PkgIndexedTriangulation2Validity `is_valid(tr)`\endlink
 /// ambiguous.
 
 /// \defgroup PkgIndexedTriangulation2Graph Graph View
@@ -145,9 +145,9 @@ The tags are shared with `Constrained_triangulation_2`, and defined in `<CGAL/ta
 - \link PkgIndexedTriangulation2Graph Graph View \endlink
 - \link PkgIndexedTriangulation2Combinatorics Combinatorial Access \endlink
 - \link PkgIndexedTriangulation2Access Geometric Access and Ranges \endlink
-- \link PkgIndexedTriangulation2Location Point Location \endlink: `CGAL::locate()`, `CGAL::Locate_result`, `CGAL::Locate_type`
-- \link PkgIndexedTriangulation2Insertion Insertion \endlink: `CGAL::insert()`, `CGAL::restore_after_insertion()`
-- \link PkgIndexedTriangulation2Removal Removal \endlink: `CGAL::remove()`
-- \link PkgIndexedTriangulation2Constraints Constraints \endlink: `CGAL::insert_constraint()`, `CGAL::insert_polyline_constraint()`, `CGAL::remove_constraint()`, `CGAL::remove_incident_constraints()`, `CGAL::is_constrained()`, `CGAL::constrained_edge_map()`, `CGAL::Constrained_edge_map`, `CGAL::constrained_edges()`, `CGAL::incident_constrained_edges()`, `CGAL::Constraint_id`
-- \link PkgIndexedTriangulation2Validity Validity \endlink: `CGAL::is_valid()`, `CGAL::is_delaunay()`, `CGAL::is_regular()`
+- \link PkgIndexedTriangulation2Location Point Location \endlink: \link PkgIndexedTriangulation2Insertion `CGAL::locate()`\endlink, `CGAL::Locate_result`, `CGAL::Locate_type`
+- \link PkgIndexedTriangulation2Insertion Insertion \endlink: \link PkgIndexedTriangulation2Insertion `CGAL::insert()`\endlink, \link PkgIndexedTriangulation2Insertion `CGAL::restore_after_insertion()`\endlink
+- \link PkgIndexedTriangulation2Removal Removal \endlink: \link PkgIndexedTriangulation2Removal `CGAL::remove()`\endlink
+- \link PkgIndexedTriangulation2Constraints Constraints \endlink: \link PkgIndexedTriangulation2Constraints `CGAL::insert_constraint()`\endlink, \link PkgIndexedTriangulation2Constraints `CGAL::insert_polyline_constraint()`\endlink, \link PkgIndexedTriangulation2Constraints `CGAL::remove_constraint()`\endlink, \link PkgIndexedTriangulation2Constraints `CGAL::remove_incident_constraints()`\endlink, \link PkgIndexedTriangulation2Access `CGAL::is_constrained()`\endlink, \link PkgIndexedTriangulation2Constraints `CGAL::constrained_edge_map()`\endlink, `CGAL::Constrained_edge_map`, \link PkgIndexedTriangulation2Constraints `CGAL::constrained_edges()`\endlink, \link PkgIndexedTriangulation2Constraints `CGAL::incident_constrained_edges()`\endlink, `CGAL::Constraint_id`
+- \link PkgIndexedTriangulation2Validity Validity \endlink: \link PkgIndexedTriangulation2Validity `CGAL::is_valid()`\endlink, \link PkgIndexedTriangulation2Validity `CGAL::is_delaunay()`\endlink, \link PkgIndexedTriangulation2Validity `CGAL::is_regular()`\endlink
 */

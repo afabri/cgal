@@ -69,7 +69,7 @@ as in \ref PkgTDS2, the data structure always represents a closed surface:
 The vertices of a face are indexed 0, 1 and 2 in counterclockwise order. The
 neighbor `i` of a face is the face opposite to its vertex `i`, and the edge
 `(f, i)` is the edge of `f` opposite to its vertex `i`. The functions
-`ccw(i)` and `cw(i)` give the next indices counterclockwise and clockwise.
+\link PkgIndexedTriangulation2TDSFunctions `ccw(i)`\endlink and \link PkgIndexedTriangulation2TDSFunctions `cw(i)`\endlink give the next indices counterclockwise and clockwise.
 
 The *dimension* of the data structure is -2 when it is empty. For points of
 the plane it is -1 for the infinite vertex alone, 0 for one point, 1 when the
@@ -103,8 +103,8 @@ dimension, incidences, ranges and property maps. The API is a set of free
 functions, in two layers.
 
 The face layer is the one triangulation algorithms are written with:
-`vertex(f, i, tds)`, `neighbor(f, i, tds)`, `face(v, tds)`, `index()`,
-`mirror_index()` and `mirror_vertex()`.
+\link PkgIndexedTriangulation2TDSFunctions `vertex(f, i, tds)`\endlink, \link PkgIndexedTriangulation2TDSFunctions `neighbor(f, i, tds)`\endlink, \link PkgIndexedTriangulation2TDSFunctions `face(v, tds)`\endlink, \link PkgIndexedTriangulation2TDSFunctions `index()`\endlink,
+\link PkgIndexedTriangulation2TDSFunctions `mirror_index()`\endlink and \link PkgIndexedTriangulation2TDSFunctions `mirror_vertex()`\endlink.
 
 The graph layer makes the data structure a model of the graph concepts of the
 \ref PkgBGL "CGAL BGL package" (`FaceListGraph`, `HalfedgeListGraph`,
@@ -117,48 +117,48 @@ constructed as `Halfedge_index(f, i)`, encoded as `3 * f + i`, and going from
 the two layers' views of it. An edge descriptor holds one of the two halfedges
 of its edge, and compares equal to the edge descriptor holding the other one.
 
-The package only provides the functions of the concepts: `source()`,
-`target()`, `next()`, `prev()`, `opposite()`, `edge()`, `halfedge()`,
-`face()`, the ranges and their sizes, and the incidence functions, which are
+The package only provides the functions of the concepts: \link PkgIndexedTriangulation2TDSGraph `source()`\endlink,
+\link PkgIndexedTriangulation2TDSGraph `target()`\endlink, \link PkgIndexedTriangulation2TDSGraph `next()`\endlink, \link PkgIndexedTriangulation2TDSGraph `prev()`\endlink, \link PkgIndexedTriangulation2TDSGraph `opposite()`\endlink, \link PkgIndexedTriangulation2TDSGraph `edge()`\endlink, \link PkgIndexedTriangulation2TDSGraph `halfedge()`\endlink,
+\link PkgIndexedTriangulation2TDSGraph `face()`\endlink, the ranges and their sizes, and the incidence functions, which are
 written once for all graphs of the package. Circulation around a vertex or a
-face, `halfedges_around_target()`, `faces_around_target()`,
-`vertices_around_target()`, and the other higher-level functions, are the ones
+face, \link CGAL::halfedges_around_target() `halfedges_around_target()`\endlink, \link CGAL::faces_around_target() `faces_around_target()`\endlink,
+\link CGAL::vertices_around_target() `vertices_around_target()`\endlink, and the other higher-level functions, are the ones
 of the BGL package. Finding the edge between two vertices is the BGL function
-`edge(u, v, g)`, or `halfedge(u, v, g)` for the halfedge from `u` to `v`.
+\link PkgIndexedTriangulation2TDSGraph `edge(u, v, g)`\endlink, or \link PkgIndexedTriangulation2TDSGraph `halfedge(u, v, g)`\endlink for the halfedge from `u` to `v`.
 
-As in the BGL, `num_vertices()`, `num_halfedges()`, `num_edges()` and
-`num_faces()` are upper bounds of the indices, not numbers of elements: the
+As in the BGL, \link PkgIndexedTriangulation2TDSFunctions `num_vertices()`\endlink, \link PkgIndexedTriangulation2TDSGraph `num_halfedges()`\endlink, \link PkgIndexedTriangulation2TDSGraph `num_edges()`\endlink and
+\link PkgIndexedTriangulation2TDSFunctions `num_faces()`\endlink are upper bounds of the indices, not numbers of elements: the
 removed elements leave gaps, as in a `Surface_mesh`. The index property maps
 (`boost::vertex_index`, `boost::halfedge_index`, `boost::edge_index`,
 `boost::face_index`) return the indices themselves. The index of an edge is
-the smaller index of its two halfedges, so `num_edges()` is
-`num_halfedges()`, twice the number of edges. The numbers of elements are
+the smaller index of its two halfedges, so \link PkgIndexedTriangulation2TDSGraph `num_edges()`\endlink is
+\link PkgIndexedTriangulation2TDSGraph `num_halfedges()`\endlink, twice the number of edges. The numbers of elements are
 `tds.number_of_vertices()` and `tds.number_of_faces()`.
 
 \subsection ITR2_TDS_Removal Removal, Garbage, and Isolated Vertices
 
 Removing an element only marks it; the slot is reused by the next creation,
-with default property values. `collect_garbage()` compacts the arrays and
+with default property values. \link CGAL::Indexed_triangulation_data_structure_2::collect_garbage() `collect_garbage()`\endlink compacts the arrays and
 keeps the relative order of the elements, so an element of index 0 which is
 never removed keeps index 0; `Plane_space` relies on this for its infinite
 vertex. A vertex without incident face is *isolated*: it is allowed by
-`is_valid()` and not counted in the Euler relation. Regular triangulations
+\link PkgIndexedTriangulation2TDSFunctions `is_valid()`\endlink and not counted in the Euler relation. Regular triangulations
 store their hidden vertices this way.
 
 \subsection ITR2_TDS_Operations Combinatorial Operations
 
 | Operation | Effect | Used by |
 | :-------- | :----- | :------ |
-| `insert_in_face()` | splits a face in three around a new vertex | point insertion |
-| `insert_in_edge()` | splits an edge, and its two faces, with a new vertex | point insertion on an edge, intersections of constraints |
-| `flip()` | replaces the edge of two faces by the other diagonal | every repair, constraint insertion |
-| `detach_degree_3()` | merges the three faces of a vertex of degree 3, which becomes isolated | regular triangulations (3-1 flip) |
-| `remove_degree_3()` | the same, and removes the vertex | vertex removal |
-| `detach_vertex_1()` | merges the two edges of a vertex in dimension 1 | regular triangulations in dimension 1 |
-| `insert_dim_up()` | adds a vertex outside the affine hull and raises the dimension | points of the plane in low dimension |
-| `create_tetrahedron()` | the smallest data structure of dimension 2 | tests |
+| \link PkgIndexedTriangulation2TDSOperations `insert_in_face()`\endlink | splits a face in three around a new vertex | point insertion |
+| \link PkgIndexedTriangulation2TDSOperations `insert_in_edge()`\endlink | splits an edge, and its two faces, with a new vertex | point insertion on an edge, intersections of constraints |
+| \link PkgIndexedTriangulation2TDSOperations `flip()`\endlink | replaces the edge of two faces by the other diagonal | every repair, constraint insertion |
+| \link PkgIndexedTriangulation2TDSOperations `detach_degree_3()`\endlink | merges the three faces of a vertex of degree 3, which becomes isolated | regular triangulations (3-1 flip) |
+| \link PkgIndexedTriangulation2TDSOperations `remove_degree_3()`\endlink | the same, and removes the vertex | vertex removal |
+| \link PkgIndexedTriangulation2TDSOperations `detach_vertex_1()`\endlink | merges the two edges of a vertex in dimension 1 | regular triangulations in dimension 1 |
+| \link PkgIndexedTriangulation2TDSOperations `insert_dim_up()`\endlink | adds a vertex outside the affine hull and raises the dimension | points of the plane in low dimension |
+| \link PkgIndexedTriangulation2TDSOperations `create_tetrahedron()`\endlink | the smallest data structure of dimension 2 | tests |
 
-The insertions `insert_in_face()`, `insert_in_edge()` and `insert_dim_up()`
+The insertions \link PkgIndexedTriangulation2TDSOperations `insert_in_face()`\endlink, \link PkgIndexedTriangulation2TDSOperations `insert_in_edge()`\endlink and \link PkgIndexedTriangulation2TDSOperations `insert_dim_up()`\endlink
 accept an existing isolated vertex instead of creating one: a hidden vertex of
 a regular triangulation which becomes visible again keeps its index.
 
@@ -176,7 +176,7 @@ connectivity, at a moment when the old values of the old faces can still be
 read. The concept documents, for each hook, where every vertex and edge
 position goes. `No_tds_visitor` does nothing, and `Compose_tds_visitor`
 calls several visitors in turn: the triangulation composes the visitor of its
-space with the visitor of its variant. The hook `after_add_vertex()` is called
+space with the visitor of its variant. The hook \link TriangulationDataStructureVisitor_2::after_add_vertex() `after_add_vertex()`\endlink is called
 as soon as a vertex is created, so that its point is stored before the other
 hooks need it.
 
@@ -187,10 +187,10 @@ hooks need it.
 `Indexed_triangulation_2<GT, TDS, Variant, Space>` holds the data structure,
 the geometric traits, the space, the variant, and the property map
 `"v:point"` of the points. It has no algorithm: construction, copy, swap,
-`clear()`, and accessors (`tds()`, `geom_traits()`, `point_map()`, `space()`,
-`variant()`). Modifying the data structure through `tds()` does not maintain
+\link CGAL::Indexed_triangulation_2::clear() `clear()`\endlink, and accessors (\link CGAL::Indexed_triangulation_2::tds() `tds()`\endlink, \link CGAL::Indexed_triangulation_2::geom_traits() `geom_traits()`\endlink, \link CGAL::Indexed_triangulation_2::point_map() `point_map()`\endlink, \link CGAL::Indexed_triangulation_2::space() `space()`\endlink,
+\link CGAL::Indexed_triangulation_2::variant() `variant()`\endlink). Modifying the data structure through \link CGAL::Indexed_triangulation_2::tds() `tds()`\endlink does not maintain
 the geometric invariants, which is why the mutating combinatorial functions
-are not forwarded to the triangulation: `flip(f, i, tr.tds())` makes visible
+are not forwarded to the triangulation: \link PkgIndexedTriangulation2TDSOperations `flip(f, i, tr.tds())`\endlink makes visible
 that the caller takes care of them.
 
 | Alias | Variant | Space |
@@ -208,58 +208,58 @@ that the caller takes care of them.
 In `Plane_space`, the infinite vertex is the vertex of index 0: it is created
 first, in the empty data structure, it is never removed, and garbage
 collection keeps the order of the vertices. The finite vertices are therefore
-all the vertices but the first one: `vertices(tr)` returns the range of all
+all the vertices but the first one: \link PkgIndexedTriangulation2Graph `vertices(tr)`\endlink returns the range of all
 vertices of the data structure without its first element, its iterator is the
 vertex iterator of the data structure, and no iteration step tests for the
-infinite vertex. `is_infinite(v, tr)` is a comparison with a constant.
+infinite vertex. \link PkgIndexedTriangulation2Access `is_infinite(v, tr)`\endlink is a comparison with a constant.
 
 Infinite faces have no such property, since flips move them anywhere in the
-face array: the iterator of `faces(tr)` is a filter iterator, whose test
-compares the three vertex indices with 0; it is `is_infinite(f, tr)`, which
-code iterating over `faces(tr.tds())` uses as well. In dimension 2,
-`number_of_finite_faces()` is the number of faces minus the degree of the
+face array: the iterator of \link PkgIndexedTriangulation2Graph `faces(tr)`\endlink is a filter iterator, whose test
+compares the three vertex indices with 0; it is \link PkgIndexedTriangulation2Access `is_infinite(f, tr)`\endlink, which
+code iterating over \link PkgIndexedTriangulation2TDSFunctions `faces(tr.tds())`\endlink uses as well. In dimension 2,
+\link PkgIndexedTriangulation2Access `number_of_finite_faces()`\endlink is the number of faces minus the degree of the
 infinite vertex.
 
 \subsection ITR2_Triangulation_Graph The Graph View of a Triangulation
 
 A triangulation is a model of the same graph concepts. As for `Triangulation_2`
 and its derived classes, constrained ones included, the graph is the finite
-part of the triangulation: `vertices(tr)` are the finite vertices which are
-not hidden, `faces(tr)` the finite faces, `edges(tr)` and `halfedges(tr)` the
+part of the triangulation: \link PkgIndexedTriangulation2Graph `vertices(tr)`\endlink are the finite vertices which are
+not hidden, \link PkgIndexedTriangulation2Graph `faces(tr)`\endlink the finite faces, \link PkgIndexedTriangulation2Graph `edges(tr)`\endlink and \link PkgIndexedTriangulation2Graph `halfedges(tr)`\endlink the
 edges and halfedges whose two vertices are finite. In the plane the graph has
 a border: a halfedge in an infinite face whose two vertices are finite is a
-border halfedge, its face is the null face, and `next()` and `prev()` follow
+border halfedge, its face is the null face, and \link PkgIndexedTriangulation2Graph `next()`\endlink and \link PkgIndexedTriangulation2Graph `prev()`\endlink follow
 the border. A periodic triangulation is a closed surface. In dimension 1 the
-graph has vertices and edges only: `faces(tr)` is empty, and
-`number_of_finite_faces(tr)` is 0. The elements of the data structure, the
-infinite ones included, are `vertices(tr.tds())` and `faces(tr.tds())`.
+graph has vertices and edges only: \link PkgIndexedTriangulation2Graph `faces(tr)`\endlink is empty, and
+\link PkgIndexedTriangulation2Access `number_of_finite_faces(tr)`\endlink is 0. The elements of the data structure, the
+infinite ones included, are \link PkgIndexedTriangulation2TDSFunctions `vertices(tr.tds())`\endlink and \link PkgIndexedTriangulation2TDSFunctions `faces(tr.tds())`\endlink.
 
-The upper bounds `num_vertices(tr)`, ... and the index property maps are the
+The upper bounds \link PkgIndexedTriangulation2Graph `num_vertices(tr)`\endlink, ... and the index property maps are the
 ones of the data structure: in the graph view of a triangulation, the
 infinite elements and the hidden vertices are further gaps. The numbers of
-elements of the graph are `number_of_finite_vertices(tr)` and
-`number_of_finite_faces(tr)`.
+elements of the graph are \link PkgIndexedTriangulation2Access `number_of_finite_vertices(tr)`\endlink and
+\link PkgIndexedTriangulation2Access `number_of_finite_faces(tr)`\endlink.
 
 The halfedge and edge descriptors are the ones of the data structure, so going
 from the graph layer to the face layer is `h.face()` and `h.index()`. The
-points are the property `get(vertex_point, tr)`. For the constrained
-variants, `is_constrained(e, tr)` tells whether an edge is constrained, and
-`constrained_edge_map(tr)` is the same information as a property map, for the
+points are the property \link PkgIndexedTriangulation2Graph `get(vertex_point, tr)`\endlink. For the constrained
+variants, \link PkgIndexedTriangulation2Access `is_constrained(e, tr)`\endlink tells whether an edge is constrained, and
+\link PkgIndexedTriangulation2Constraints `constrained_edge_map(tr)`\endlink is the same information as a property map, for the
 `edge_is_constrained_map` named parameter of the BGL and Polygon Mesh
 Processing functions.
 
 \subsection ITR2_Triangulation_Frames Points in Faces
 
-`point(v, tr)` is the point stored at a vertex. Geometric code uses
-`point(f, i, tr)`, the point of the vertex `i` of `f` *in the frame of* `f`,
-and `point_across(f, i, tr)`, the point of the mirror vertex in the frame of
+\link PkgIndexedTriangulation2Access `point(v, tr)`\endlink is the point stored at a vertex. Geometric code uses
+\link PkgIndexedTriangulation2Access `point(f, i, tr)`\endlink, the point of the vertex `i` of `f` *in the frame of* `f`,
+and \link PkgIndexedTriangulation2Access `point_across(f, i, tr)`\endlink, the point of the mirror vertex in the frame of
 `f`. In the plane they are the stored points; in periodic spaces they are
 translated by the offsets of the face. All the algorithms of the package are
 written with these functions, which is what makes them work in both spaces.
 
 \subsection ITR2_Triangulation_Location Point Location
 
-`locate(p, tr, hint)` returns a `Locate_result`: a `Locate_type` (vertex,
+\link PkgIndexedTriangulation2Insertion `locate(p, tr, hint)`\endlink returns a `Locate_result`: a `Locate_type` (vertex,
 edge, face, outside the convex hull, outside the affine hull), a face, an
 index, and the frame in which the point was found. In dimension 2 the location
 is a remembering stochastic walk, which terminates on any triangulation,
@@ -268,20 +268,20 @@ For weighted points, the location uses the bare point.
 
 \subsection ITR2_Triangulation_Insertion Insertion
 
-`insert(p, tr)` runs the same steps for every space and variant:
+\link PkgIndexedTriangulation2Insertion `insert(p, tr)`\endlink runs the same steps for every space and variant:
 
-1. `locate()` the point;
-2. the variant may handle the insertion itself (`insert_special()`): a
+1. \link PkgIndexedTriangulation2Insertion `locate()`\endlink the point;
+2. the variant may handle the insertion itself (\link TriangulationVariant_2::insert_special() `insert_special()`\endlink): a
    regular triangulation hides a point which is above the lower hull, or
    replaces a vertex with the same bare point and a smaller weight;
 3. otherwise the combinatorial operation is chosen from the location:
-   `insert_in_face()`, `insert_in_edge()`, or, outside, an operation chosen by
-   the space (`insert_in_face()` on an infinite face, `insert_dim_up()`). The
+   \link PkgIndexedTriangulation2TDSOperations `insert_in_face()`\endlink, \link PkgIndexedTriangulation2TDSOperations `insert_in_edge()`\endlink, or, outside, an operation chosen by
+   the space (\link PkgIndexedTriangulation2TDSOperations `insert_in_face()`\endlink on an infinite face, \link PkgIndexedTriangulation2TDSOperations `insert_dim_up()`\endlink). The
    operation receives the composed visitor, which stores the point, then
    updates the data of the space and of the variant;
 4. after an edge split, the variant is told which edge was split
-   (`after_edge_split()`), which the constraint hierarchy needs;
-5. `restore_after_insertion()` repairs the triangulation around the new
+   (\link TriangulationVariant_2::after_edge_split() `after_edge_split()`\endlink), which the constraint hierarchy needs;
+5. \link PkgIndexedTriangulation2Insertion `restore_after_insertion()`\endlink repairs the triangulation around the new
    vertex with Lawson's algorithm. For each edge opposite to the new vertex,
    the space says whether a flip is required (the convexity of the convex hull)
    or allowed; then the variant returns a `Repair_action`: keep the edge, flip
@@ -290,12 +290,12 @@ For weighted points, the location uses the bare point.
 
 \subsection ITR2_Triangulation_Removal Removal
 
-`remove(v, tr)` removes a vertex. The indices of the other vertices do not
+\link PkgIndexedTriangulation2Removal `remove(v, tr)`\endlink removes a vertex. The indices of the other vertices do not
 change, so the values of their property maps stay valid; faces are removed,
 and their slots reused. The steps are the same for every variant:
 
 1. a hidden vertex is simply taken out of the list of its face;
-2. the variant is told first (`before_removal()`): a constrained
+2. the variant is told first (\link TriangulationVariant_2::before_removal() `before_removal()`\endlink): a constrained
    triangulation unmarks the two collinear constrained edges of a vertex in
    the middle of a constraint, and a constraint hierarchy unlinks the vertex
    from the constraints going through it;
@@ -303,7 +303,7 @@ and their slots reused. The steps are the same for every variant:
    triangulations);
 4. in dimension 2, the hole is filled by clipping the ears of the link of
    `v`. Clipping the ear `(p, w, q)` is the flip of the edge `(v, w)`; when `v`
-   has degree 3, its three faces are merged with `detach_degree_3()`. So the
+   has degree 3, its three faces are merged with \link PkgIndexedTriangulation2TDSOperations `detach_degree_3()`\endlink. So the
    operations of the data structure, and their visitors, do the work. An ear
    must be a valid face once `v` is gone: a finite ear is counterclockwise and
    contains no other vertex of the link; an infinite ear has the other
@@ -316,11 +316,11 @@ and their slots reused. The steps are the same for every variant:
    the dimension decreases: the data structure is rebuilt in dimension 1, 0 or
    -1 from the remaining vertices, with the same indices, and the variant
    restores its data (hidden vertices, constrained edges);
-6. the variant finishes the hole (`after_hole_filled()`): a constrained
+6. the variant finishes the hole (\link TriangulationVariant_2::after_hole_filled() `after_hole_filled()`\endlink): a constrained
    Delaunay triangulation performs Lawson flips from the edges of the hole;
 7. the hidden vertices taken out are inserted again with their own index:
    some are hidden again, others become visible;
-8. the variant finishes (`after_removal()`): a constrained triangulation
+8. the variant finishes (\link TriangulationVariant_2::after_removal() `after_removal()`\endlink): a constrained triangulation
    inserts the constraint over the hole of a vertex which was in the middle of
    a constraint.
 
@@ -346,8 +346,8 @@ above the lower hull does not appear in the triangulation: it is *hidden*.
 stored in an intrusive list of the face which contains its point, with the
 properties `"v:hidden_face"`, `"v:hidden_next"` and `"f:hidden_head"`. Its index
 is stable, so the data attached to it (its label, say) is still there, and it
-becomes visible again if it is uncovered. `vertices(tr)` skips the hidden
-vertices, `hidden_vertices()` iterates over them, and `hiding_face()` gives the
+becomes visible again if it is uncovered. \link PkgIndexedTriangulation2Graph `vertices(tr)`\endlink skips the hidden
+vertices, \link PkgIndexedTriangulation2Access `hidden_vertices()`\endlink iterates over them, and \link PkgIndexedTriangulation2Access `hiding_face()`\endlink gives the
 face of a hidden vertex. The visitor of the variant redistributes the hidden
 vertices among the faces created by every operation.
 
@@ -360,9 +360,9 @@ regular but cannot be flipped yet are postponed, until other flips make them
 flippable. In dimension 1, the vertices which are not on the lower hull are
 hidden as well.
 
-`is_regular()` checks that every edge between finite faces is locally regular,
+\link PkgIndexedTriangulation2Validity `is_regular()`\endlink checks that every edge between finite faces is locally regular,
 that every vertex of a 1-dimensional triangulation is on the lower hull, and
-that no hidden vertex is below the lower hull. Together with `is_valid()`,
+that no hidden vertex is below the lower hull. Together with \link PkgIndexedTriangulation2Validity `is_valid()`\endlink,
 this implies that the triangulation is the regular triangulation of all its
 points.
 
@@ -385,9 +385,9 @@ visible from its faces.
 `Constrained_triangulation_variant` and
 `Constrained_Delaunay_triangulation_variant` store the constraint flags in the
 face property `"f:constrained"`, of type `std::array<bool, 3>`, maintained by
-their visitor through every operation; `is_constrained(f, i, tr)` reads them.
+their visitor through every operation; \link PkgIndexedTriangulation2Access `is_constrained(f, i, tr)`\endlink reads them.
 
-`insert_constraint(va, vb, tr)` inserts the segment between two vertices, in
+\link PkgIndexedTriangulation2Constraints `insert_constraint(va, vb, tr)`\endlink inserts the segment between two vertices, in
 three steps:
 
 1. a walk along the segment, from `va`, collects the edges it crosses, up to
@@ -411,19 +411,19 @@ constrained edges depend on the intersection tag of the variant:
 When an exception is thrown, the part of the constraint before the
 intersection may already be inserted; the triangulation stays valid.
 Removal:
-- `remove(v, tr)` removes a vertex which is incident to no constrained edge,
+- \link PkgIndexedTriangulation2Removal `remove(v, tr)`\endlink removes a vertex which is incident to no constrained edge,
   or to exactly two collinear constrained edges, `v` lying between their
   other endpoints: the constraint then goes straight over the hole. Other
   vertices on constraints must first be freed with
-  `remove_incident_constraints()`.
-- `remove_constraint(va, vb, tr)` removes the constraint between two
-  vertices, and `remove_constrained_edge(f, i, tr)` the flag of one edge; in a
+  \link PkgIndexedTriangulation2Constraints `remove_incident_constraints()`\endlink.
+- \link PkgIndexedTriangulation2Constraints `remove_constraint(va, vb, tr)`\endlink removes the constraint between two
+  vertices, and \link PkgIndexedTriangulation2Constraints `remove_constrained_edge(e, tr)`\endlink the flag of one edge; in a
   constrained Delaunay triangulation, Lawson flips restore the constrained
   Delaunay property around them. The vertices stay.
-- `incident_constrained_edges()` and `are_there_incident_constraints()` tell
+- \link PkgIndexedTriangulation2Constraints `incident_constrained_edges()`\endlink and \link PkgIndexedTriangulation2Constraints `are_there_incident_constraints()`\endlink tell
   which constrained edges a vertex has.
 
-`constrained_edges()` lists the constrained edges once each.
+\link PkgIndexedTriangulation2Constraints `constrained_edges()`\endlink lists the constrained edges once each.
 
 \cgalExample{Indexed_triangulation_2/itr_constrained_delaunay_2.cpp}
 
@@ -438,7 +438,7 @@ constrained edge, and the constraints going through a subconstraint are its
 
 The hierarchy is a variant which derives from a constrained variant, and an
 observer: it only reacts to the edge splits that the free functions report.
-Whatever splits a constrained edge, a point inserted with `insert()`, an
+Whatever splits a constrained edge, a point inserted with \link PkgIndexedTriangulation2Insertion `insert()`\endlink, an
 intersection point, or a future meshing function, inserts the new vertex in
 every constraint going through the edge. Its state is made of indices: the
 polylines are index-linked lists of nodes, and the enclosing constraints are
@@ -447,13 +447,13 @@ the triangulation.
 
 | Function | |
 | :------- | :- |
-| `insert_constraint(p, q, tr)`, `insert_constraint(va, vb, tr)` | inserts a segment constraint, returns its id |
-| `insert_polyline_constraint(first, last, tr, closed)` | inserts a polyline constraint, returns its id (`insert_constraint()` in `Constrained_triangulation_plus_2`) |
-| `remove_constraint(id, tr)` | removes a constraint; the edges that no other constraint goes through are no longer constrained |
-| `constraints(tr)`, `number_of_constraints(tr)` | the constraints |
-| `vertices_in_constraint(id, tr)` | the vertices of a constraint, in order, intersections included |
-| `subconstraints(tr)` | the subconstraints |
-| `enclosing_constraints(va, vb, tr)`, `number_of_enclosing_constraints(va, vb, tr)` | the constraints going through a subconstraint |
+| \link PkgIndexedTriangulation2Constraints `insert_constraint(p, q, tr)`\endlink, \link PkgIndexedTriangulation2Constraints `insert_constraint(va, vb, tr)`\endlink | inserts a segment constraint, returns its id |
+| \link PkgIndexedTriangulation2Constraints `insert_polyline_constraint(first, last, tr, closed)`\endlink | inserts a polyline constraint, returns its id (\link PkgIndexedTriangulation2Constraints `insert_constraint()`\endlink in `Constrained_triangulation_plus_2`) |
+| \link PkgIndexedTriangulation2Constraints `remove_constraint(id, tr)`\endlink | removes a constraint; the edges that no other constraint goes through are no longer constrained |
+| \link PkgIndexedTriangulation2Constraints `constraints(tr)`\endlink, \link PkgIndexedTriangulation2Constraints `number_of_constraints(tr)`\endlink | the constraints |
+| \link PkgIndexedTriangulation2Constraints `vertices_in_constraint(id, tr)`\endlink | the vertices of a constraint, in order, intersections included |
+| \link PkgIndexedTriangulation2Constraints `subconstraints(tr)`\endlink | the subconstraints |
+| \link PkgIndexedTriangulation2Constraints `enclosing_constraints(va, vb, tr)`\endlink, \link PkgIndexedTriangulation2Constraints `number_of_enclosing_constraints(va, vb, tr)`\endlink | the constraints going through a subconstraint |
 
 Removing a vertex which is in constraints, but is not one of their endpoints,
 removes it from them: in the example, a point inserted on the shared part of
@@ -482,7 +482,7 @@ triangulation starts with a \f$ k \times k \f$ grid of dummy points
 Delaunay triangulation stays a simplicial complex (the criterion of Caroli and
 Teillaud). The dummy points will be removable once vertex removal exists.
 
-`point(f, i, tr)` constructs translated points. With double coordinates,
+\link PkgIndexedTriangulation2Access `point(f, i, tr)`\endlink constructs translated points. With double coordinates,
 points whose coordinates are multiples of a power of 2 dividing the period are
 translated exactly, as in the example. For general inputs and inexact
 constructions, the predicates should take (point, offset) pairs, as the traits
@@ -503,9 +503,9 @@ follow the same pattern:
 - if the data is stored per face position, provide a data structure visitor
   through `make_visitor()`, which implements the hooks whose positions move
   the data (see `TriangulationDataStructureVisitor_2`);
-- write the geometry with `point(f, i, tr)` and `point_across(f, i, tr)`, so
+- write the geometry with \link PkgIndexedTriangulation2Access `point(f, i, tr)`\endlink and \link PkgIndexedTriangulation2Access `point_across(f, i, tr)`\endlink, so
   that it works in every space;
-- implement `check_validity()`, which `is_valid()` calls.
+- implement `check_validity()`, which \link PkgIndexedTriangulation2Validity `is_valid()`\endlink calls.
 
 The tests of the package check every variant against brute force: global
 empty circle (with visibility for constrained triangulations, and with the
@@ -528,8 +528,8 @@ constraint against its input polyline.
 | `Constrained_triangulation_plus_2<Tr>` (inheritance) | `Constraint_hierarchy<Base>` (an observer variant) |
 | `Periodic_2_Delaunay_triangulation_2`, 9-sheeted covering | `Flat_torus_space`, offsets as a property, dummy points |
 | infinite vertex stored as a handle | the vertex of index 0 |
-| `remove()` members of each class, `remove_degree_3()`, ... | one `remove()`: ear flips, variant hooks |
-| `Finite_vertices_iterator`, a filter iterator | `vertices(tr)`: the iterator over all vertices, from the second one |
+| `remove()` members of each class, `Triangulation_data_structure_2::remove_degree_3()`, ... | one \link PkgIndexedTriangulation2Removal `remove()`\endlink: ear flips, variant hooks |
+| `Finite_vertices_iterator`, a filter iterator | \link PkgIndexedTriangulation2Graph `vertices(tr)`\endlink: the iterator over all vertices, from the second one |
 
 \subsection ITR2_Design_Limitations Current Limitations
 
@@ -546,7 +546,7 @@ constraint against its input polyline.
   of another constraint is not detected without the hierarchy.
 - The properties are stored in `CGAL::Properties::Property_container`, the
   container of `Surface_mesh`. It has no order-preserving compaction, so
-  `collect_garbage()` compacts with element swaps, which copies values.
+  \link CGAL::Indexed_triangulation_data_structure_2::collect_garbage() `collect_garbage()`\endlink compacts with element swaps, which copies values.
   A move-aware `compact()` in the container would be cheaper.
 
 \subsection ITR2_Design_Roadmap Roadmap

@@ -58,7 +58,7 @@ goes through.
 
 The hierarchy is an observer: it derives from the constrained variant
 `Base`, and only reacts to the events that the free functions send it
-(`after_edge_split()`), so that every way of modifying the triangulation
+(\link TriangulationVariant_2::after_edge_split() `after_edge_split()`\endlink), so that every way of modifying the triangulation
 keeps it up to date. Its state is made of indices and is copied with the
 triangulation.
 
@@ -301,7 +301,7 @@ using Indexed_constrained_Delaunay_triangulation_plus_2 =
 Inserts the polyline through the points of `[first, last)` as one constraint,
 closed if `closed` is `true`, and returns its id. Its segments may overlap or
 intersect other constraints, and each other, as the intersection tag allows.
-(`Constrained_triangulation_plus_2` names this function `insert_constraint()`.)
+(`Constrained_triangulation_plus_2` names this function `Constrained_triangulation_plus_2::insert_constraint()`.)
 */
 template <class PointIterator, class Tr>
 Constraint_id insert_polyline_constraint(PointIterator first, PointIterator last, Tr& tr,

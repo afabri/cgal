@@ -32,7 +32,7 @@ namespace CGAL {
 /*!
 \ingroup PkgIndexedTriangulation2Location
 
-Classifies the location of a query point, see `locate()`.
+Classifies the location of a query point, see \link PkgIndexedTriangulation2Insertion `locate()`\endlink.
 */
 enum class Locate_type
 {
@@ -46,7 +46,7 @@ enum class Locate_type
 /*!
 \ingroup PkgIndexedTriangulation2Location
 
-The result of `locate()`.
+The result of \link PkgIndexedTriangulation2Insertion `locate()`\endlink.
 
 \tparam Face_descriptor the face descriptor of the triangulation
 \tparam Offset the offset type of the space (an empty type for the plane)
@@ -381,7 +381,7 @@ The infinite vertex is the vertex of index 0. It is created first, never
 removed, and `Indexed_triangulation_data_structure_2::collect_garbage()`
 keeps the relative order of the vertices, so it stays at index 0. As a
 consequence, the finite vertices are all vertices but the first one, and
-`is_infinite(v, tr)` is a comparison with a constant.
+\link PkgIndexedTriangulation2Access `is_infinite(v, tr)`\endlink is a comparison with a constant.
 
 The dimension of the triangulation is -1 for an empty triangulation (only the
 infinite vertex), 0 for one point, 1 for collinear points, 2 otherwise.
@@ -790,7 +790,7 @@ public:
   Variant& variant() { return variant_; }
 
   /// The infinite vertex, the vertex of index 0. Only for spaces with an
-  /// infinite vertex. Never remove it through `tds()`.
+  /// infinite vertex. Never remove it through \link CGAL::Indexed_triangulation_2::tds() `tds()`\endlink.
   template <class S = Space, std::enable_if_t<S::has_infinite_vertex, int> = 0>
   static vertex_descriptor infinite_vertex() { return vertex_descriptor(0); }
 
@@ -918,7 +918,7 @@ struct graph_has_property<Indexed_triangulation_2<GT, TDS, Variant, Space>, boos
 /// Read-only access to the faces of the data structure, the infinite ones
 /// included, forwarded to the data structure. The mutating functions are
 /// deliberately not forwarded: modifying the combinatorics must be written
-/// `flip(f, i, tr.tds())`, which makes visible that the geometric invariants
+/// \link PkgIndexedTriangulation2TDSOperations `flip(f, i, tr.tds())`\endlink, which makes visible that the geometric invariants
 /// are not maintained. The graph view of the triangulation is in
 /// \ref PkgIndexedTriangulation2Graph.
 /// @{
@@ -937,9 +937,9 @@ template <class Tr> int  index(typename Tr::face_descriptor f, typename Tr::vert
 template <class Tr> int  index(typename Tr::face_descriptor f, typename Tr::face_descriptor n, const Tr& tr) { return index(f, n, tr.tds()); }
 /// Whether `v` is a vertex of `f`.
 template <class Tr> bool has_vertex(typename Tr::face_descriptor f, typename Tr::vertex_descriptor v, const Tr& tr) { return has_vertex(f, v, tr.tds()); }
-/// The index of `f` in `neighbor(f, i, tr)`.
+/// The index of `f` in \link PkgIndexedTriangulation2Combinatorics `neighbor(f, i, tr)`\endlink.
 template <class Tr> int  mirror_index(typename Tr::face_descriptor f, int i, const Tr& tr)  { return mirror_index(f, i, tr.tds()); }
-/// The vertex of `neighbor(f, i, tr)` opposite to `f`.
+/// The vertex of \link PkgIndexedTriangulation2Combinatorics `neighbor(f, i, tr)`\endlink opposite to `f`.
 template <class Tr> auto mirror_vertex(typename Tr::face_descriptor f, int i, const Tr& tr) { return mirror_vertex(f, i, tr.tds()); }
 /// @}
 
@@ -987,7 +987,7 @@ template <class Tr> decltype(auto) point(typename Tr::vertex_descriptor v, const
 template <class Tr> decltype(auto) point(typename Tr::face_descriptor f, int i, const Tr& tr)
 { return tr.space().point_in_face(f, i, tr); }
 
-/// The point of `mirror_vertex(f, i, tr)`, in the frame of `f`.
+/// The point of \link PkgIndexedTriangulation2Combinatorics `mirror_vertex(f, i, tr)`\endlink, in the frame of `f`.
 template <class Tr> decltype(auto) point_across(typename Tr::face_descriptor f, int i, const Tr& tr)
 { return tr.space().point_across(f, i, tr); }
 
@@ -1014,7 +1014,7 @@ template <class Tr> std::size_t number_of_finite_faces(const Tr& tr)
 /// infinite) and the index in it, for the face-based functions.
 ///
 /// In dimension 1 the graph has vertices and edges, and no face and no
-/// halfedge; only `vertices()`, `edges()`, `source()` and `target()` of an
+/// halfedge; only \link PkgIndexedTriangulation2Graph `vertices()`\endlink, \link PkgIndexedTriangulation2Graph `edges()`\endlink, \link PkgIndexedTriangulation2Graph `source()`\endlink and \link PkgIndexedTriangulation2Graph `target()`\endlink of an
 /// edge are defined. The functions on halfedges require dimension 2.
 ///
 /// The functions below are the ones a model of the graph concepts provides;
@@ -1040,7 +1040,7 @@ Iterator_range<typename boost::graph_traits<Tr>::vertex_iterator> vertices(const
 }
 
 /// The faces of the graph: the finite faces; empty unless `dimension(tr) == 2`.
-/// The faces of the data structure, the infinite ones included, are `faces(tr.tds())`.
+/// The faces of the data structure, the infinite ones included, are \link PkgIndexedTriangulation2TDSFunctions `faces(tr.tds())`\endlink.
 template <class Tr>
 Iterator_range<typename boost::graph_traits<Tr>::face_iterator> faces(const Tr& tr)
 {
@@ -1074,11 +1074,11 @@ Iterator_range<typename boost::graph_traits<Tr>::edge_iterator> edges(const Tr& 
 /// An upper bound of the vertex indices, as required by the BGL: the one of
 /// the data structure, whose vertices include the infinite vertex, the hidden
 /// vertices and the removed ones. The number of vertices of the graph is
-/// `number_of_finite_vertices(tr)`.
+/// \link PkgIndexedTriangulation2Access `number_of_finite_vertices(tr)`\endlink.
 template <class Tr> typename Tr::size_type num_vertices(const Tr& tr) { return num_vertices(tr.tds()); }
 
 /// An upper bound of the face indices: the one of the data structure. The
-/// number of faces of the graph is `number_of_finite_faces(tr)` in dimension 2.
+/// number of faces of the graph is \link PkgIndexedTriangulation2Access `number_of_finite_faces(tr)`\endlink in dimension 2.
 template <class Tr> typename Tr::size_type num_faces(const Tr& tr) { return num_faces(tr.tds()); }
 
 /// An upper bound of the edge indices: the one of the data structure.
@@ -1091,9 +1091,9 @@ template <class Tr> typename Tr::size_type num_halfedges(const Tr& tr) { return 
 template <class Tr> typename Tr::vertex_descriptor source(typename Tr::halfedge_descriptor h, const Tr& tr) { return source(h, tr.tds()); }
 /// The target of `h`.
 template <class Tr> typename Tr::vertex_descriptor target(typename Tr::halfedge_descriptor h, const Tr& tr) { return target(h, tr.tds()); }
-/// The source of `e`: the source of `halfedge(e, tr)`.
+/// The source of `e`: the source of \link PkgIndexedTriangulation2Graph `halfedge(e, tr)`\endlink.
 template <class Tr> typename Tr::vertex_descriptor source(typename Tr::edge_descriptor e, const Tr& tr) { return source(e, tr.tds()); }
-/// The target of `e`: the target of `halfedge(e, tr)`.
+/// The target of `e`: the target of \link PkgIndexedTriangulation2Graph `halfedge(e, tr)`\endlink.
 template <class Tr> typename Tr::vertex_descriptor target(typename Tr::edge_descriptor e, const Tr& tr) { return target(e, tr.tds()); }
 
 /// The opposite halfedge.
@@ -1179,9 +1179,9 @@ template <class Tr> std::pair<typename Tr::edge_descriptor, bool> edge(typename 
 /// \pre `dimension(tr) == 2`
 template <class Tr> typename Tr::size_type degree(typename Tr::vertex_descriptor v, const Tr& tr)
 { return ITDS_2_internal::vertex_degree(v, tr); }
-/// Same as `degree(v, tr)`.
+/// Same as \link PkgIndexedTriangulation2Graph `degree(v, tr)`\endlink.
 template <class Tr> typename Tr::size_type out_degree(typename Tr::vertex_descriptor v, const Tr& tr) { return degree(v, tr); }
-/// Same as `degree(v, tr)`.
+/// Same as \link PkgIndexedTriangulation2Graph `degree(v, tr)`\endlink.
 template <class Tr> typename Tr::size_type in_degree(typename Tr::vertex_descriptor v, const Tr& tr)  { return degree(v, tr); }
 
 /// The edges incident to `v`, with `v` as source.
@@ -1204,8 +1204,8 @@ template <class Tr> const typename Tr::Point& get(vertex_point_t, const Tr& tr, 
 /// The index property maps, for the tags `boost::vertex_index`,
 /// `boost::halfedge_index`, `boost::edge_index` and `boost::face_index`: the
 /// ones of the data structure. The indices of the elements of the graph are
-/// smaller than `num_vertices()`, `num_halfedges()`, `num_edges()` and
-/// `num_faces()`; the infinite elements, the hidden vertices and the removed
+/// smaller than \link PkgIndexedTriangulation2Graph `num_vertices()`\endlink, \link PkgIndexedTriangulation2Graph `num_halfedges()`\endlink, \link PkgIndexedTriangulation2Graph `num_edges()`\endlink and
+/// \link PkgIndexedTriangulation2Graph `num_faces()`\endlink; the infinite elements, the hidden vertices and the removed
 /// elements leave gaps, as removed elements do in a `Surface_mesh`.
 template <class Tag, class GT, class TDS, class Variant, class Space,
           std::enable_if_t<ITDS_2_internal::Is_index_tag<Tag>::value, int> = 0>
@@ -1239,7 +1239,7 @@ locate(const typename Tr::Point& p, const Tr& tr, typename Tr::face_descriptor h
 /*!
 Flips the edges opposite to `v`, or hides vertices, as the space and the
 variant require, until the triangulation is valid for the variant again
-(Lawson's algorithm). Called by `insert()`; exposed for algorithms that
+(Lawson's algorithm). Called by \link PkgIndexedTriangulation2Insertion `insert()`\endlink; exposed for algorithms that
 modify the data structure directly.
 */
 template <class Tr> void restore_after_insertion(typename Tr::vertex_descriptor v, Tr& tr)
@@ -1360,7 +1360,7 @@ insert_at(const typename Indexed_triangulation_2<GT, TDS, Variant, Space>::Point
 /// \endcond
 
 /*!
-Inserts `p` at the location `lr` computed by `locate()`, and returns its
+Inserts `p` at the location `lr` computed by \link PkgIndexedTriangulation2Insertion `locate()`\endlink, and returns its
 vertex: the existing vertex if `p` is already there, or a hidden vertex if
 the variant hides `p`.
 */

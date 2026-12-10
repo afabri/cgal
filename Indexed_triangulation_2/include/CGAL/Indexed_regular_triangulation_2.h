@@ -29,7 +29,7 @@ triangulation: it is *hidden*. A hidden vertex is a vertex of the data
 structure without incident face (an isolated vertex), stored in the list of
 the face which contains its point. Hidden vertices keep their index, so
 vertex property maps (e.g. user data) work for them too; they are not vertices of the
-graph `vertices(tr)`.
+graph \link PkgIndexedTriangulation2Graph `vertices(tr)`\endlink.
 
 After an insertion, the repair performs 2-2 flips on the edges which are
 not regular, and 3-1 flips which hide a vertex of degree 3. In dimension 1
@@ -439,7 +439,7 @@ hidden_vertices(typename Tr::face_descriptor f,
 { return tr.variant().hidden_in(f); }
 
 /// The face in whose list the hidden vertex `v` is.
-/// \pre `is_hidden(v, tr)`
+/// \pre \link PkgIndexedTriangulation2Access `is_hidden(v, tr)`\endlink
 template <class Tr>
 typename Tr::face_descriptor
 hiding_face(typename Tr::vertex_descriptor v,
@@ -454,7 +454,7 @@ hiding_face(typename Tr::vertex_descriptor v,
 Checks that the triangulation is regular: every edge between two finite
 faces is locally regular, every vertex of a 1-dimensional triangulation is
 on the lower hull, and no hidden vertex is above the lower hull. Together
-with `is_valid()`, this implies that the triangulation is the regular
+with \link PkgIndexedTriangulation2Validity `is_valid()`\endlink, this implies that the triangulation is the regular
 triangulation of all its points.
 */
 template <class Tr>
