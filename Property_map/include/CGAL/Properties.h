@@ -38,12 +38,12 @@ enum class Garbage_collection
 {
   /// The surviving elements keep their relative order, which also keeps groups contiguous.
   /// Costs \cgalBigO{N \cdot P}, for N indices and P properties.
-  keep_order,
+  KEEP_ORDER,
   /// The last surviving elements are moved into the holes, as `Surface_mesh` does.
   /// Costs \cgalBigO{K \log K + K \cdot P} for few removed elements and
   /// \cgalBigO{N + K \cdot P} otherwise, for K removed elements.
-  /// Falls back to `keep_order` if the container ever had groups.
-  fill_from_end
+  /// Falls back to `KEEP_ORDER` if the container ever had groups.
+  FILL_FROM_END
 };
 
 #ifndef DOXYGEN_RUNNING
@@ -831,7 +831,7 @@ public:
   /// the caller does that with the returned map.
   ///
   /// \note The capacity is unchanged: also call `shrink_to_fit()` to release the memory.
-  std::vector<size_type> collect_garbage(Garbage_collection policy = Garbage_collection::keep_order)
+  std::vector<size_type> collect_garbage(Garbage_collection policy = Garbage_collection::KEEP_ORDER)
   {
     const size_type n = num_indices();
     std::vector<size_type> old_to_new(n);
@@ -839,7 +839,7 @@ public:
     if(m_num_removed == 0)
       return old_to_new;
 
-    if(policy == Garbage_collection::fill_from_end && !m_has_groups)
+    if(policy == Garbage_collection::FILL_FROM_END && !m_has_groups)
       fill_holes_from_end(old_to_new);
     else
       compact_keeping_order(old_to_new);
@@ -857,7 +857,7 @@ public:
   /// \note The capacity is unchanged: also call `shrink_to_fit()` to release the memory.
   template <typename Visitor>
   std::vector<size_type> collect_garbage(Visitor&& visitor,
-                                         Garbage_collection policy = Garbage_collection::keep_order)
+                                         Garbage_collection policy = Garbage_collection::KEEP_ORDER)
   {
     std::vector<size_type> old_to_new = collect_garbage(policy);
     for(size_type i = 0; i < old_to_new.size(); ++i)

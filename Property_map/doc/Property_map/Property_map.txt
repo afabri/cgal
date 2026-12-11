@@ -148,7 +148,7 @@ Garbage collection does not release memory; to do so, also call
 By default, the elements keep their relative order, which preserves groups,
 the locality of elements that were inserted in a spatially sorted order, and
 the order in which the elements are written to files. With
-`Garbage_collection::fill_from_end`, the last elements are moved into the holes
+`Garbage_collection::FILL_FROM_END`, the last elements are moved into the holes
 instead, which is faster when few elements are removed. This option is
 ignored for containers with groups.
 

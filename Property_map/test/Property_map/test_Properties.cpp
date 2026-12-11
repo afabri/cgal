@@ -294,7 +294,7 @@ void test_fill_from_end()
   c.erase(1);
   c.erase(8);
   c.erase(3);
-  auto map = c.collect_garbage(CGAL::Garbage_collection::fill_from_end);
+  auto map = c.collect_garbage(CGAL::Garbage_collection::FILL_FROM_END);
   // holes 1 and 3 are filled by 9 and 7, the hole 8 is beyond the new end
   assert(c.num_indices() == 7 && c.is_valid());
   assert(map[1] == Container::removed_index && map[3] == Container::removed_index &&
@@ -313,7 +313,7 @@ void test_fill_from_end()
     bv[big.emplace()] = k;
   for(std::size_t i : { 500, 3, 998, 10 })
     big.erase(i);
-  auto bm = big.collect_garbage(CGAL::Garbage_collection::fill_from_end);
+  auto bm = big.collect_garbage(CGAL::Garbage_collection::FILL_FROM_END);
   assert(big.num_indices() == 996 && big.is_valid());
   assert(bm[999] == 3 && bm[997] == 10 && bm[996] == 500 && bm[998] == Container::removed_index);
   assert(bv[3] == 999 && bv[10] == 997 && bv[500] == 996 && bv[995] == 995);
@@ -331,7 +331,7 @@ void test_fill_from_end()
   for(int k = 0; k < 3; ++k)
     w[g.emplace_group(2)] = k;
   g.erase(0);
-  auto gm = g.collect_garbage(CGAL::Garbage_collection::fill_from_end);
+  auto gm = g.collect_garbage(CGAL::Garbage_collection::FILL_FROM_END);
   assert(gm[1] == 0 && gm[2] == 1 && gm[5] == 4);
 }
 
