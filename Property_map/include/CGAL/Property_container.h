@@ -37,11 +37,13 @@ namespace CGAL {
 enum class Garbage_collection
 {
   /// The surviving elements keep their relative order, which also keeps groups contiguous.
-  /// Costs \cgalBigO{N \cdot P}, for N indices and P properties.
+  /// Costs \cgalBigO{N + M \cdot P}, for N indices, P properties and M elements
+  /// after the first removed one.
   KEEP_ORDER,
   /// The last surviving elements are moved into the holes, as `Surface_mesh` does.
-  /// Costs \cgalBigO{K \log K + K \cdot P} for few removed elements and
-  /// \cgalBigO{N + K \cdot P} otherwise, for K removed elements.
+  /// Costs \cgalBigO{N + K \log K + K \cdot P} for few removed elements and
+  /// \cgalBigO{N + K \cdot P} otherwise, for K removed elements. The
+  /// \cgalBigO{N} part only fills the returned map from old to new indices.
   /// Falls back to `KEEP_ORDER` if the container ever had groups.
   FILL_FROM_END
 };
@@ -81,6 +83,8 @@ public:
   // new elements get the default value
   virtual void resize(size_type n) = 0;
   virtual void shrink_to_fit() = 0;
+  // appends one element with the default value
+  virtual void push_back() = 0;
   // sets to the default value
   virtual void reset(size_type i) = 0;
   virtual void reset(size_type first, size_type n) = 0;
@@ -157,6 +161,7 @@ public:
   void reserve(size_type n) override { m_data.reserve(n); }
   void resize(size_type n) override { m_data.resize(n, m_default); }
   void shrink_to_fit() override { m_data.shrink_to_fit(); }
+  void push_back() override { m_data.push_back(m_default); }
 
   void reset(size_type i) override
   {
@@ -645,7 +650,7 @@ public:
     grow(1);
     m_removed.push_back(false);
     for(Base_ptr& a : m_arrays)
-      a->resize(i + 1);
+      a->push_back();
     return Index(i);
   }
 
