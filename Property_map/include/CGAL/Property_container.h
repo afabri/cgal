@@ -129,7 +129,8 @@ public:
   /// `T&`, except for `T = bool` where it is `std::vector<bool>::reference`
   using reference = typename std::vector<T>::reference;
   using const_reference = typename std::vector<T>::const_reference;
-  /// a random access iterator over all values, removed elements included
+  /// a random access iterator over the values of all indices, removed elements included.
+  /// For the elements that are not removed, iterate over `Property_container::indices()` instead.
   using iterator = typename std::vector<T>::iterator;
   using const_iterator = typename std::vector<T>::const_iterator;
   /// @}
@@ -300,7 +301,6 @@ public:
   using value_type = T;
   using reference = typename Property_array<Index, T>::reference;
   using const_reference = typename Property_array<Index, T>::const_reference;
-  using iterator = typename Property_array<Index, T>::iterator;
   /// `boost::lvalue_property_map_tag`, or `boost::read_write_property_map_tag` for `T = bool`
   using category = std::conditional_t<std::is_same_v<T, bool>,
                                       boost::read_write_property_map_tag,
@@ -346,11 +346,6 @@ public:
 
   /// returns the number of indices, removed elements included.
   std::size_t num_indices() const { return array().num_indices(); }
-
-  /// returns an iterator to the value of index 0.
-  iterator begin() const { return array().begin(); }
-  /// returns the past-the-end iterator.
-  iterator end() const { return array().end(); }
 
   /// @}
 
