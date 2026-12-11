@@ -391,7 +391,7 @@ same size.
   its values stay until its index is reused, when they are reset to the default
   values. The removed indices are kept in stacks, so they are reused in
   \cgalBigO{1} and can be iterated over in \cgalBigO{K}, for K removed elements.
-- <b>Groups.</b> `emplace_group(n)` returns `n` contiguous indices, for example
+- <b>Groups.</b> \link emplace_group() `emplace_group(n)`\endlink returns `n` contiguous indices, for example
   the children of a node in an orthtree. A group removed with `erase_group()`
   is reused as a whole.
 - <b>Garbage collection</b> removes the removed elements and returns the map from
@@ -706,7 +706,7 @@ public:
   }
 
   /// removes the group of `n` elements starting at `first`, in \cgalBigO{n}.
-  /// Its indices are reused by `emplace_group(n)`, not by `emplace()`.
+  /// Its indices are reused by \link emplace_group() `emplace_group(n)`\endlink, not by `emplace()`.
   /// \pre The `n` elements exist and are not removed.
   void erase_group(Index first, size_type n)
   {
@@ -850,7 +850,7 @@ public:
     return old_to_new;
   }
 
-  /// same as `collect_garbage(policy)`, and calls `visitor(old_index, new_index)`
+  /// same as \link collect_garbage(Garbage_collection) `collect_garbage(policy)`\endlink, and calls `visitor(old_index, new_index)`
   /// for each element whose index changed, in increasing order of `old_index`,
   /// after the values were moved.
   ///
@@ -1037,7 +1037,7 @@ public:
 
   /// adds the property `name` of type `T`, with `default_value` for all elements,
   /// and returns it. Returns `std::nullopt` if `name` is used.
-  /// If `name` is empty, a unique name is generated, which `Handle::name()` returns.
+  /// If `name` is empty, a unique name is generated, which `Property_array_handle::name()` returns.
   /// \pre `name` does not start with `generated_name_prefix`.
   template <typename T>
   std::optional<Handle<T>> add_property(const std::string& name, const T& default_value = T())
