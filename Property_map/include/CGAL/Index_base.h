@@ -35,7 +35,8 @@ struct Face_index   : CGAL::Index_base<Face_index>   { using Index_base::Index_b
 \endcode
 
 An index converts implicitly to `size_type`, so that it can be used to access a
-`std::vector`. It meets the requirements of `Property_container` on its index type.
+`std::vector`. The derived index types are models of the concept `Index`, and meet
+the requirements of `Property_container` on its index type.
 
 Two indices of the same type can be compared. Comparing two indices of
 different types, for example a vertex index with a face index, does not compile.

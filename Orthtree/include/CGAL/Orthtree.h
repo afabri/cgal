@@ -342,7 +342,7 @@ public:
 
     // Initialize a queue of nodes that need to be refined
     std::queue<Node_index> todo;
-    todo.push(0);
+    todo.push(root());
 
     // Process items in the queue until it's consumed fully
     while (!todo.empty()) {
@@ -474,7 +474,7 @@ public:
     \brief provides access to the root node, and by
     extension the rest of the tree.
    */
-  Node_index root() const { return 0; }
+  Node_index root() const { return Node_index(0); }
 
   /*!
     \brief returns the deepest level reached by a leaf node in this tree (root being level 0).
@@ -964,7 +964,7 @@ public:
    */
   Node_index child(Node_index n, std::size_t i) const {
     CGAL_precondition (!is_leaf(n));
-    return *m_node_children[n] + i;
+    return Node_index(*m_node_children[n] + i);
   }
 
   /*!
@@ -1119,7 +1119,7 @@ public:
     m_node_children[n] = m_node_properties.emplace_group(degree);
     for (std::size_t i = 0; i < degree; i++) {
 
-      Node_index c = *m_node_children[n] + i;
+      Node_index c = Node_index(*m_node_children[n] + i);
 
       // Make sure the node isn't one of its own children
       CGAL_assertion(n != *m_node_children[n] + i);
