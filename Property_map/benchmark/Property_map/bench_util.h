@@ -3,8 +3,9 @@
 // Three data structures are compared, each with four properties per element
 // (a point of 3 doubles, an int, a double, a bool):
 // - "new": CGAL::Property_container (CGAL/Property_container.h);
-// - "experimental": CGAL::Properties::Experimental::Property_container
-//   (CGAL/Orthtree/Experimental_property_container.h), used by Orthtree;
+// - "experimental": CGAL::Properties::Experimental::Property_container, which
+//   Orthtree used before switching to the new container; a frozen copy is in
+//   Experimental_property_container.h, next to this file;
 // - "Surface_mesh": the vertices of CGAL::Surface_mesh, whose container is
 //   CGAL/Surface_mesh/Properties.h and whose free list is in Surface_mesh.h.
 //   Its vertices have two more arrays: the connectivity and the removed flag.
@@ -16,7 +17,7 @@
 #define CGAL_PROPERTY_MAP_BENCH_UTIL_H
 
 #include <CGAL/Property_container.h>
-#include <CGAL/Orthtree/Experimental_property_container.h>
+#include "Experimental_property_container.h"
 #include <CGAL/Real_timer.h>
 #include <CGAL/Simple_cartesian.h>
 #include <CGAL/Surface_mesh.h>

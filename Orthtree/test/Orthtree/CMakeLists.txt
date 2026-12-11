@@ -22,4 +22,3 @@ create_single_source_cgal_program("test_orthtree_size_t_node_index.cpp")
 
 create_single_source_cgal_program("test_node_index.cpp")
 create_single_source_cgal_program("test_node_adjacent.cpp")
-create_single_source_cgal_program("test_experimental_property_container.cpp")
