@@ -22,7 +22,7 @@
 
 #include <CGAL/NT_converter.h>
 #include <CGAL/Cartesian_converter.h>
-#include <CGAL/Property_container.h>
+#include <CGAL/Orthtree/Experimental_property_container.h>
 #include <CGAL/property_map.h>
 #include <CGAL/intersections.h>
 #include <CGAL/squared_distance_3.h>

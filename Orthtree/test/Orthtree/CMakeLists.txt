@@ -20,3 +20,4 @@ create_single_source_cgal_program("test_octree_custom_properties.cpp")
 
 create_single_source_cgal_program("test_node_index.cpp")
 create_single_source_cgal_program("test_node_adjacent.cpp")
+create_single_source_cgal_program("test_experimental_property_container.cpp")

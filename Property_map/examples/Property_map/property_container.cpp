@@ -1,5 +1,5 @@
 #include <CGAL/Simple_cartesian.h>
-#include <CGAL/Properties.h>
+#include <CGAL/Property_container.h>
 
 #include <cstddef>
 #include <iostream>
