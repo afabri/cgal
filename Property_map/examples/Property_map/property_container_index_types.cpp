@@ -1,38 +1,19 @@
 #include <CGAL/Simple_cartesian.h>
+#include <CGAL/Index_base.h>
 #include <CGAL/Property_container.h>
 
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <iostream>
-#include <limits>
 #include <vector>
 
 using K = CGAL::Simple_cartesian<double>;
 using Point = K::Point_3;
 
 //! [Index_types]
-// A base for strongly typed 32-bit indices. The template parameter makes
-// each index type distinct, so a vertex index cannot be used for a face.
-template <typename Derived>
-class Index_base
-{
-public:
-  using size_type = std::uint32_t;
-
-  Index_base() = default;
-  // the two requirements of `Property_container` on its index type:
-  explicit Index_base(std::size_t i) : m_i(static_cast<size_type>(i)) {} // construction from std::size_t
-  operator size_type() const { return m_i; }                             // conversion to an integer
-
-  bool is_valid() const { return m_i != (std::numeric_limits<size_type>::max)(); }
-
-private:
-  size_type m_i = (std::numeric_limits<size_type>::max)();
-};
-
-struct Vertex_index : Index_base<Vertex_index> { using Index_base::Index_base; };
-struct Face_index : Index_base<Face_index> { using Index_base::Index_base; };
+// Strongly typed 32-bit indices: a vertex index cannot be used for a face.
+struct Vertex_index : CGAL::Index_base<Vertex_index> { using Index_base::Index_base; };
+struct Face_index : CGAL::Index_base<Face_index> { using Index_base::Index_base; };
 //! [Index_types]
 
 //! [Containers]
@@ -78,6 +59,7 @@ int main()
     }
 
   // soup.point[Face_index(0)];   // does not compile: a face index for a vertex property
+  // Vertex_index(0) == Face_index(0); // does not compile either
 
   // Remove the center vertex and the faces incident to it. Removing elements
   // invalidates `indices()`, so the faces are collected first.

@@ -200,14 +200,15 @@ and convertible to `std::size_t` with `static_cast`. `std::size_t` itself, the
 default, is fine for a single container. A data structure with several kinds of
 elements, such as the vertices and faces of a mesh, uses one container per kind,
 and gains from giving each kind its own index type:
-- <b>Type safety.</b> A vertex index cannot be used to access a face property:
-  this does not compile.
+- <b>Type safety.</b> A vertex index cannot be used to access a face property,
+  nor be compared with a face index: this does not compile.
 - <b>Memory.</b> A 32-bit index halves the memory of the properties that store
   indices, such as the connectivity of a mesh, compared to `std::size_t`.
 
-A common way to write several index types is a class template that implements
-the requirements once, with each index type deriving from it, as `Surface_mesh`
-does:
+The class template `Index_base` implements such index types once: each index
+type derives from it, with itself as template argument. An index is invalid
+when default constructed, converts implicitly to an integer to access a
+`std::vector`, and can be compared with indices of the same type only:
 
 \snippet Property_map/property_container_index_types.cpp Index_types
 
