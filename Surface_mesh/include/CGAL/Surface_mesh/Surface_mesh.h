@@ -30,6 +30,7 @@
 #include <CGAL/Named_function_parameters.h>
 #include <CGAL/circulator.h>
 #include <CGAL/Handle_hash_function.h>
+#include <CGAL/Index_base.h>
 #include <CGAL/IO/Verbose_ostream.h>
 #include <CGAL/Iterator_range.h>
 #include <CGAL/property_map.h>
@@ -51,107 +52,12 @@
 namespace CGAL {
 
 #ifndef DOXYGEN_RUNNING
-    /// Base class for vertex, halfedge, edge, and face index.
-    ///
-    /// \attention Note that `Index` is not a model of the concept `Handle`,
-    /// because it cannot be dereferenced.
-    /// \sa `Vertex_index`, `Halfedge_index`, `Edge_index`, `Face_index`.
-    template<typename T>
-    class SM_Index
-    {
-    public:
-    typedef std::uint32_t size_type;
-        /// Constructor. %Default construction creates an invalid index.
-        /// We write -1, which is <a href="https://en.cppreference.com/cpp/types/numeric_limits">
-        /// <tt>(std::numeric_limits<size_type>::max)()</tt></a>
-        /// as `size_type` is an unsigned type.
-        constexpr
-        SM_Index() : idx_((std::numeric_limits<size_type>::max)()) {}
-
-        explicit SM_Index(size_type _idx) : idx_(_idx) {}
-
-        /// Get the underlying index of this index
-        operator size_type() const { return idx_; }
-
-        /// reset index to be invalid (index=(std::numeric_limits<size_type>::max)())
-        void reset() { idx_=(std::numeric_limits<size_type>::max)(); }
-
-        /// return whether the index is valid, i.e., the index is not equal to `%std::numeric_limits<size_type>::max()`.
-        bool is_valid() const {
-          size_type inf = (std::numeric_limits<size_type>::max)();
-          return idx_ != inf;
-        }
-
-        // Compatibility with OpenMesh handle
-        size_type idx() const {
-          return idx_;
-        }
-        // For convenience
-        size_type id() const {
-          return idx_;
-        }
-
-        /// increments the internal index. This operation does not
-        /// guarantee that the index is valid or undeleted after the
-        /// increment.
-        SM_Index& operator++() { ++idx_; return *this; }
-        /// decrements the internal index. This operation does not
-        /// guarantee that the index is valid or undeleted after the
-        /// decrement.
-        SM_Index& operator--() { --idx_; return *this; }
-
-        /// increments the internal index. This operation does not
-        /// guarantee that the index is valid or undeleted after the
-        /// increment.
-        SM_Index operator++(int) { SM_Index tmp(*this); ++idx_; return tmp; }
-        /// decrements the internal index. This operation does not
-        /// guarantee that the index is valid or undeleted after the
-        /// decrement.
-        SM_Index operator--(int) { SM_Index tmp(*this); --idx_; return tmp; }
-
-        SM_Index operator+=(std::ptrdiff_t n) { idx_ = size_type(std::ptrdiff_t(idx_) + n); return *this; }
-
-    protected:
-        size_type idx_;
-    };
-
-  template <class T>
-  std::size_t hash_value(const SM_Index<T>&  i)
-  {
-    std::size_t ret = i;
-    return ret;
-  }
-
-
-    // Implementation for Surface_mesh::Vertex_index
+    // Implementation of Surface_mesh::Vertex_index
     class SM_Vertex_index
- : public SM_Index<SM_Vertex_index>
+      : public Index_base<SM_Vertex_index>
     {
     public:
-
-        SM_Vertex_index() = default;
-
-        explicit SM_Vertex_index(size_type _idx) : SM_Index<SM_Vertex_index>(_idx) {}
-
-        template<class T> bool operator==(const T&) const = delete;
-        template<class T> bool operator!=(const T&) const = delete;
-        template<class T> bool operator<(const T&) const = delete;
-
-        /// are two indices equal?
-        bool operator==(const SM_Vertex_index& _rhs) const {
-            return this->idx_ == _rhs.idx_;
-        }
-
-        /// are two indices different?
-        bool operator!=(const SM_Vertex_index& _rhs) const {
-            return this->idx_ != _rhs.idx_;
-        }
-
-        /// Comparison by index.
-        bool operator<(const SM_Vertex_index& _rhs) const {
-          return this->idx_ < _rhs.idx_;
-        }
-
+        using Index_base<SM_Vertex_index>::Index_base;
 
         friend std::ostream& operator<<(std::ostream& os, SM_Vertex_index const& v)
         {
@@ -161,32 +67,10 @@ namespace CGAL {
 
     // Implementation of Surface_mesh::Halfedge_index
     class SM_Halfedge_index
-      : public SM_Index<SM_Halfedge_index>
+      : public Index_base<SM_Halfedge_index>
     {
     public:
-
-        SM_Halfedge_index() = default;
-
-        explicit SM_Halfedge_index(size_type _idx) : SM_Index<SM_Halfedge_index>(_idx) {}
-
-        template<class T> bool operator==(const T&) const = delete;
-        template<class T> bool operator!=(const T&) const = delete;
-        template<class T> bool operator<(const T&) const = delete;
-
-        /// are two indices equal?
-        bool operator==(const SM_Halfedge_index& _rhs) const {
-            return this->idx_ == _rhs.idx_;
-        }
-
-        /// are two indices different?
-        bool operator!=(const SM_Halfedge_index& _rhs) const {
-            return this->idx_ != _rhs.idx_;
-        }
-
-        /// Comparison by index.
-        bool operator<(const SM_Halfedge_index& _rhs) const {
-          return this->idx_ < _rhs.idx_;
-        }
+        using Index_base<SM_Halfedge_index>::Index_base;
 
         friend std::ostream& operator<<(std::ostream& os, SM_Halfedge_index const& h)
         {
@@ -194,34 +78,12 @@ namespace CGAL {
         }
     };
 
-    /// Implementation of Surfae_mesh::Face_index
+    // Implementation of Surface_mesh::Face_index
     class SM_Face_index
-      : public SM_Index<SM_Face_index>
+      : public Index_base<SM_Face_index>
     {
     public:
-
-        SM_Face_index() = default;
-
-        explicit SM_Face_index(size_type _idx) : SM_Index<SM_Face_index>(_idx) {}
-
-        template<class T> bool operator==(const T&) const = delete;
-        template<class T> bool operator!=(const T&) const = delete;
-        template<class T> bool operator<(const T&) const = delete;
-
-        /// are two indices equal?
-        bool operator==(const SM_Face_index& _rhs) const {
-            return this->idx_ == _rhs.idx_;
-        }
-
-        /// are two indices different?
-        bool operator!=(const SM_Face_index& _rhs) const {
-            return this->idx_ != _rhs.idx_;
-        }
-
-        /// Comparison by index.
-        bool operator<(const SM_Face_index& _rhs) const {
-          return this->idx_ < _rhs.idx_;
-        }
+        using Index_base<SM_Face_index>::Index_base;
 
         friend std::ostream& operator<<(std::ostream& os, SM_Face_index const& f)
         {
