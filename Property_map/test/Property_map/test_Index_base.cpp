@@ -20,7 +20,7 @@ namespace std {
   template <> struct hash<Vertex_index> : CGAL::Index_hash<Vertex_index> {};
 }
 
-// detects whether `a == b` and `a < b` compile
+// detects whether `a == b`, `a < b` and `a > b` compile
 template <typename A, typename B, typename = void>
 struct Equality_comparable : std::false_type {};
 template <typename A, typename B>
@@ -29,11 +29,21 @@ template <typename A, typename B, typename = void>
 struct Less_comparable : std::false_type {};
 template <typename A, typename B>
 struct Less_comparable<A, B, std::void_t<decltype(std::declval<A>() < std::declval<B>())>> : std::true_type {};
+template <typename A, typename B, typename = void>
+struct Greater_comparable : std::false_type {};
+template <typename A, typename B>
+struct Greater_comparable<A, B, std::void_t<decltype(std::declval<A>() > std::declval<B>())>> : std::true_type {};
 
 static_assert(Equality_comparable<Vertex_index, Vertex_index>::value);
 static_assert(Less_comparable<Vertex_index, Vertex_index>::value);
 static_assert(!Equality_comparable<Vertex_index, Face_index>::value);
 static_assert(!Less_comparable<Face_index, Vertex_index>::value);
+static_assert(!Greater_comparable<Vertex_index, Face_index>::value);
+// no comparison with an integer, nor with a type that converts to an integer
+static_assert(!Equality_comparable<Vertex_index, int>::value);
+static_assert(!Less_comparable<Vertex_index, std::size_t>::value);
+static_assert(!Greater_comparable<Vertex_index, unsigned int>::value);
+static_assert(!Equality_comparable<Vertex_index, Big_index>::value);
 static_assert(!std::is_convertible_v<Face_index, Vertex_index>);
 static_assert(!std::is_convertible_v<std::size_t, Vertex_index>); // the constructor is explicit
 static_assert(sizeof(Vertex_index) == 4 && sizeof(Big_index) == sizeof(std::size_t));
@@ -66,8 +76,8 @@ void test_basics()
   std::vector<int> values{ 10, 11, 12, 13 };
   assert(values[v] == 13);
 
-  // comparison with an integer, through the conversion
-  assert(v == 3u);
+  // comparison with an integer, through an explicit conversion
+  assert(v.idx() == 3u && std::size_t(v) == 3u);
 
   Big_index b(std::size_t(1) << 40);
   assert(b.idx() == (std::size_t(1) << 40) && b.is_valid());

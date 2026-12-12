@@ -38,8 +38,10 @@ An index converts implicitly to `size_type`, so that it can be used to access a
 `std::vector`. The derived index types are models of the concept `Index`, and meet
 the requirements of `Property_container` on its index type.
 
-Two indices of the same type can be compared. Comparing two indices of
-different types, for example a vertex index with a face index, does not compile.
+Two indices of the same type can be compared. Comparing an index with an index
+of another type, for example a vertex index with a face index, or with an integer,
+for example `v == 0`, does not compile. To compare with an integer, convert the
+index explicitly, for example `v.idx() == 0`.
 
 \note `Index_base` provides `hash_value()`, so that `boost::hash` works for the
 derived index types. `std::hash` cannot be specialized once for all derived
@@ -132,6 +134,19 @@ public:
   /// returns the underlying integer, for `boost::hash`.
   friend std::size_t hash_value(const Derived& i) { return std::size_t(i.m_idx); }
 
+#ifndef DOXYGEN_RUNNING
+  // Comparing an index with any other type, for example an integer or an index
+  // of another type, does not compile. These templates are better matches than
+  // the built-in comparisons through the conversion to `size_type`, and worse
+  // matches than the comparisons above of two indices of the same type.
+  template <typename T> bool operator==(const T&) const = delete;
+  template <typename T> bool operator!=(const T&) const = delete;
+  template <typename T> bool operator<(const T&) const = delete;
+  template <typename T> bool operator>(const T&) const = delete;
+  template <typename T> bool operator<=(const T&) const = delete;
+  template <typename T> bool operator>=(const T&) const = delete;
+#endif
+
 private:
 #ifndef DOXYGEN_RUNNING
   Derived& derived() { return static_cast<Derived&>(*this); }
@@ -140,32 +155,6 @@ private:
   size_type m_idx = invalid_value;
 #endif
 };
-
-#ifndef DOXYGEN_RUNNING
-
-// Comparisons of indices of different types are deleted. They are found by
-// argument-dependent lookup and are better matches than the built-in comparisons
-// of the integers that both indices convert to, so `vertex == face` does not compile.
-template <typename D1, typename S1, typename D2, typename S2,
-          std::enable_if_t<!std::is_same_v<D1, D2>, int> = 0>
-bool operator==(const Index_base<D1, S1>&, const Index_base<D2, S2>&) = delete;
-template <typename D1, typename S1, typename D2, typename S2,
-          std::enable_if_t<!std::is_same_v<D1, D2>, int> = 0>
-bool operator!=(const Index_base<D1, S1>&, const Index_base<D2, S2>&) = delete;
-template <typename D1, typename S1, typename D2, typename S2,
-          std::enable_if_t<!std::is_same_v<D1, D2>, int> = 0>
-bool operator<(const Index_base<D1, S1>&, const Index_base<D2, S2>&) = delete;
-template <typename D1, typename S1, typename D2, typename S2,
-          std::enable_if_t<!std::is_same_v<D1, D2>, int> = 0>
-bool operator>(const Index_base<D1, S1>&, const Index_base<D2, S2>&) = delete;
-template <typename D1, typename S1, typename D2, typename S2,
-          std::enable_if_t<!std::is_same_v<D1, D2>, int> = 0>
-bool operator<=(const Index_base<D1, S1>&, const Index_base<D2, S2>&) = delete;
-template <typename D1, typename S1, typename D2, typename S2,
-          std::enable_if_t<!std::is_same_v<D1, D2>, int> = 0>
-bool operator>=(const Index_base<D1, S1>&, const Index_base<D2, S2>&) = delete;
-
-#endif // DOXYGEN_RUNNING
 
 /*!
 \ingroup PkgPropertyMapContainerRef
