@@ -896,7 +896,7 @@ public:
     \brief determines whether the node specified by index `n` is the root node.
    */
   bool is_root(Node_index n) const {
-    return n == 0;
+    return n == root();
   }
 
   /*!
@@ -1044,7 +1044,7 @@ public:
   const std::optional<Node_index> next_sibling_up(Node_index n) const {
 
     // the root node has no next sibling up
-    if (n == 0) return {};
+    if (is_root(n)) return {};
 
     auto up = std::optional<Node_index>{parent(n)};
     while (up) {
