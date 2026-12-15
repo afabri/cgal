@@ -561,10 +561,11 @@ constraint against its input polyline.
   supported.
 - Under `No_constraint_intersection_tag`, a constraint ending in the interior
   of another constraint is not detected without the hierarchy.
-- The properties are stored in `CGAL::Properties::Property_container`, the
-  container of `Surface_mesh`. It has no order-preserving compaction, so
-  \link CGAL::Indexed_triangulation_data_structure_2::collect_garbage() `collect_garbage()`\endlink and \link CGAL::Indexed_triangulation_data_structure_2::reorder() `reorder()`\endlink move elements with swaps, which copies values.
-  A move-aware `compact()` in the container would be cheaper.
+- The properties are stored in `CGAL::Property_container`, the container of
+  `Surface_mesh`. \link CGAL::Indexed_triangulation_data_structure_2::reorder() `reorder()`\endlink first compacts the arrays with its
+  order-preserving garbage collection, as \link CGAL::Indexed_triangulation_data_structure_2::collect_garbage() `collect_garbage()`\endlink does, then
+  permutes the elements with swaps. A permutation in the container, moving
+  each value once, would be cheaper.
 
 \subsection ITR2_Design_Roadmap Roadmap
 

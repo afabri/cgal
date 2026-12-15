@@ -13,7 +13,7 @@
 #include <CGAL/license/Indexed_triangulation_2.h>
 
 #include <CGAL/assertions.h>
-#include <CGAL/Surface_mesh/Properties.h>
+#include <CGAL/Property_container.h>
 #include <CGAL/Iterator_range.h>
 #include <CGAL/boost/graph/iterator.h>
 #include <CGAL/boost/graph/properties.h>
@@ -148,27 +148,6 @@ private:
   Halfedge_index h_, key_;
 };
 
-// ---------------------------------------------------------------------------
-// Property maps: the ones of CGAL's property container (the one used by
-// Surface_mesh), so that the two data structures share one implementation.
-// ---------------------------------------------------------------------------
-
-template <class I, class T>
-class Property_map
-  : public Properties::Property_map_base<I, T, Property_map<I, T>>
-{
-  using Base = Properties::Property_map_base<I, T, Property_map<I, T>>;
-
-public:
-  using Base::Base;
-  Property_map() = default;
-  Property_map(const Property_map&) = default;
-  Property_map& operator=(const Property_map&) = default;
-  // Moving a handle copies it: a moved-from handle stays usable.
-  Property_map(Property_map&& o) noexcept : Base(static_cast<const Base&>(o)) {}
-  Property_map& operator=(Property_map&& o) noexcept { Base::operator=(o); return *this; }
-};
-
 } // namespace ITDS_2_internal
 /// \endcond
 
@@ -239,13 +218,7 @@ public:
   /// structure is not destroyed; moving or swapping the data structure keeps
   /// it valid.
   template <class I, class T>
-  using Property_map = ITDS_2_internal::Property_map<I, T>;
-
-  /// \cond SKIP_IN_MANUAL
-  // Required by `CGAL::Properties::Property_container`.
-  template <class I, class T>
-  struct Get_property_map { using type = Property_map<I, T>; };
-  /// \endcond
+  using Property_map = Property_array_handle<I, T>;
 
   /// Iterator over the indices of the elements which are not removed, in
   /// increasing order. Its value type and reference type are `I`.
@@ -304,10 +277,7 @@ public:
   /// Copy constructor. All properties are copied; property maps obtained
   /// from `o` refer to `o`.
   Indexed_triangulation_data_structure_2(const Self& o)
-    : vprops_(o.vprops_), fprops_(o.fprops_),
-      vfree_(o.vfree_), ffree_(o.ffree_),
-      removed_vertices_(o.removed_vertices_), removed_faces_(o.removed_faces_),
-      dimension_(o.dimension_)
+    : vprops_(o.vprops_), fprops_(o.fprops_), dimension_(o.dimension_)
   { init_internal_maps(); }
 
   /// Move constructor. Property maps obtained from `o` refer to `*this`.
@@ -327,12 +297,6 @@ public:
     swap(vface_, o.vface_);
     swap(fvertices_, o.fvertices_);
     swap(fneighbors_, o.fneighbors_);
-    swap(vremoved_, o.vremoved_);
-    swap(fremoved_, o.fremoved_);
-    swap(vfree_, o.vfree_);
-    swap(ffree_, o.ffree_);
-    swap(removed_vertices_, o.removed_vertices_);
-    swap(removed_faces_, o.removed_faces_);
     swap(dimension_, o.dimension_);
   }
 
@@ -356,34 +320,14 @@ public:
   /// @{
 
   /// Adds a vertex without incident face (an isolated vertex).
-  Vertex_index add_vertex()
-  {
-    if(!vfree_.empty()) {
-      Vertex_index v(vfree_.back());
-      vfree_.pop_back();
-      vprops_.reset(v);                 // also clears the removed flag
-      --removed_vertices_;
-      return v;
-    }
-    vprops_.push_back();
-    return Vertex_index(size_type(vprops_.size() - 1));
-  }
+  Vertex_index add_vertex() { return vprops_.emplace(); }
 
   /// Adds the face `(v0, v1, v2)`, with null neighbors.
   Face_index add_face(Vertex_index v0 = Vertex_index(),
                       Vertex_index v1 = Vertex_index(),
                       Vertex_index v2 = Vertex_index())
   {
-    Face_index f;
-    if(!ffree_.empty()) {
-      f = Face_index(ffree_.back());
-      ffree_.pop_back();
-      fprops_.reset(f);
-      --removed_faces_;
-    } else {
-      fprops_.push_back();
-      f = Face_index(size_type(fprops_.size() - 1));
-    }
+    const Face_index f = fprops_.emplace();
     fvertices_[f] = { v0, v1, v2 };
     return f;
   }
@@ -392,48 +336,44 @@ public:
   void remove_vertex(Vertex_index v)
   {
     CGAL_precondition(has_valid_index(v) && !is_removed(v));
-    vremoved_[v] = true;
-    ++removed_vertices_;
-    vfree_.push_back(v);
+    vprops_.erase(v);
   }
 
   /// Marks `f` as removed.
   void remove_face(Face_index f)
   {
     CGAL_precondition(has_valid_index(f) && !is_removed(f));
-    fremoved_[f] = true;
-    ++removed_faces_;
-    ffree_.push_back(f);
+    fprops_.erase(f);
   }
 
   /// Whether `v` is removed.
-  bool is_removed(Vertex_index v) const { return vremoved_[v]; }
+  bool is_removed(Vertex_index v) const { return vprops_.is_removed(v); }
   /// Whether `f` is removed.
-  bool is_removed(Face_index f) const { return fremoved_[f]; }
+  bool is_removed(Face_index f) const { return fprops_.is_removed(f); }
 
   /// Whether `v` is the index of a slot, removed or not.
-  bool has_valid_index(Vertex_index v) const { return v.is_valid() && std::size_t(v) < vprops_.size(); }
+  bool has_valid_index(Vertex_index v) const { return v.is_valid() && std::size_t(v) < vprops_.num_indices(); }
   /// Whether `f` is the index of a slot, removed or not.
-  bool has_valid_index(Face_index f) const { return f.is_valid() && std::size_t(f) < fprops_.size(); }
+  bool has_valid_index(Face_index f) const { return f.is_valid() && std::size_t(f) < fprops_.num_indices(); }
   /// @}
 
   /// \name Sizes and Garbage
   /// @{
 
   /// The number of vertices which are not removed (isolated ones included).
-  size_type number_of_vertices() const { return size_type(vprops_.size()) - removed_vertices_; }
+  size_type number_of_vertices() const { return size_type(vprops_.size()); }
   /// The number of faces which are not removed.
-  size_type number_of_faces() const { return size_type(fprops_.size()) - removed_faces_; }
+  size_type number_of_faces() const { return size_type(fprops_.size()); }
   /// The number of removed vertices.
-  size_type number_of_removed_vertices() const { return removed_vertices_; }
+  size_type number_of_removed_vertices() const { return size_type(vprops_.number_of_removed_elements()); }
   /// The number of removed faces.
-  size_type number_of_removed_faces() const { return removed_faces_; }
+  size_type number_of_removed_faces() const { return size_type(fprops_.number_of_removed_elements()); }
 
   /// The number of slots of elements of index type `I`, removed ones included.
   template <class I> size_type capacity() const;
 
   /// Whether there are removed elements.
-  bool has_garbage() const { return removed_vertices_ != 0 || removed_faces_ != 0; }
+  bool has_garbage() const { return vprops_.has_garbage() || fprops_.has_garbage(); }
 
   /// Compacts the arrays, keeping the relative order of the elements: an
   /// element which is never removed and has index 0 keeps index 0 (this is
@@ -461,8 +401,8 @@ public:
     CGAL_precondition(vertices.size() == number_of_vertices() && faces.size() == number_of_faces());
 
     // old index -> new index, null for the removed elements
-    std::vector<Vertex_index> vmap(vprops_.size());
-    std::vector<Face_index> fmap(fprops_.size());
+    std::vector<Vertex_index> vmap(vprops_.num_indices());
+    std::vector<Face_index> fmap(fprops_.num_indices());
     for(std::size_t i = 0; i < vertices.size(); ++i) {
       CGAL_precondition(has_valid_index(vertices[i]) && !is_removed(vertices[i]) && !vmap[vertices[i]].is_valid());
       vmap[vertices[i]] = Vertex_index(size_type(i));
@@ -472,41 +412,32 @@ public:
       fmap[faces[i]] = Face_index(size_type(i));
     }
 
-    permute(vprops_, vmap, vertices.size());
-    permute(fprops_, fmap, faces.size());
-    vprops_.resize(vertices.size());
-    fprops_.resize(faces.size());
+    permute(vprops_, vmap);
+    permute(fprops_, fmap);
 
     const Vertex_index null_v;
     const Face_index null_f;
     auto new_v = [&](Vertex_index v) { return (v.is_valid() && std::size_t(v) < vmap.size()) ? vmap[v] : null_v; };
     auto new_f = [&](Face_index f) { return (f.is_valid() && std::size_t(f) < fmap.size()) ? fmap[f] : null_f; };
 
-    for(size_type i = 0; i < size_type(vprops_.size()); ++i) {
+    for(size_type i = 0; i < size_type(vprops_.num_indices()); ++i) {
       Vertex_index v(i);
       vface_[v] = new_f(vface_[v]);
     }
-    for(size_type i = 0; i < size_type(fprops_.size()); ++i) {
+    for(size_type i = 0; i < size_type(fprops_.num_indices()); ++i) {
       Face_index f(i);
       for(int j = 0; j < 3; ++j) {
         fvertices_[f][j] = new_v(fvertices_[f][j]);
         fneighbors_[f][j] = new_f(fneighbors_[f][j]);
       }
     }
-
-    vfree_.clear();
-    ffree_.clear();
-    removed_vertices_ = removed_faces_ = 0;
   }
 
   /// Removes all elements; user property maps are kept, and emptied.
   void clear()
   {
-    vprops_.resize(0);
-    fprops_.resize(0);
-    vfree_.clear();
-    ffree_.clear();
-    removed_vertices_ = removed_faces_ = 0;
+    vprops_.clear();
+    fprops_.clear();
     dimension_ = -2;
   }
 
@@ -533,14 +464,14 @@ public:
   Vertex_range vertices() const
   {
     return { Vertex_iterator(Vertex_index(0), this),
-             Vertex_iterator(Vertex_index(size_type(vprops_.size())), this) };
+             Vertex_iterator(Vertex_index(size_type(vprops_.num_indices())), this) };
   }
 
   /// The faces which are not removed.
   Face_range faces() const
   {
     return { Face_iterator(Face_index(0), this),
-             Face_iterator(Face_index(size_type(fprops_.size())), this) };
+             Face_iterator(Face_index(size_type(fprops_.num_indices())), this) };
   }
 
   /// @}
@@ -570,23 +501,24 @@ public:
 
   /// Adds a property of value type `T`, with default value `t`, to the
   /// elements of index type `I`. If a property of that name and value type
-  /// exists, returns its map and `false`.
+  /// exists, returns its map and `false`. If a property of that name and
+  /// another value type exists, returns a null map and `false`.
   template <class I, class T>
   std::pair<Property_map<I, T>, bool>
   add_property_map(const std::string& name, const T& t = T())
-  { return container<I>().template add<T>(name, t); }
+  { return container<I>().template get_or_add_property<T>(name, t); }
 
   /// The property map of that name and value type, if it exists.
   template <class I, class T>
   std::optional<Property_map<I, T>> property_map(const std::string& name) const
-  { return container<I>().template get<T>(name); }
+  { return container<I>().template get_property<T>(name); }
 
   /// Removes a property; returns `false` for the internal ones.
   template <class I, class T>
   bool remove_property_map(Property_map<I, T>& pm)
   {
     if(is_internal(pm)) return false;
-    return container<I>().template remove<T>(pm);
+    return container<I>().remove_property(pm);
   }
 
   /// The names of the properties of the elements of index type `I`.
@@ -604,20 +536,23 @@ public:
   /// @}
 
 private:
-  template <class I> using Container = Properties::Property_container<Self, I>;
+  template <class I> using Container = Property_container<I>;
   template <class I> Container<I>& container();
   template <class I> const Container<I>& container() const;
 
-  // Moves the element of index i to index map[i], for the elements with a
-  // valid image, and the others, in increasing order, after the `n` first
-  // indices. One swap per displaced element, following the cycles.
+  // Moves the element of index i to index map[i], and drops the removed
+  // elements, whose image is null. The garbage collection of the container
+  // drops them, keeping the order; then the elements are permuted, with one
+  // swap per displaced element, following the cycles. For `collect_garbage()`
+  // the permutation is the identity, and there is no swap.
   template <class I>
-  static void permute(Container<I>& c, const std::vector<I>& map, std::size_t n)
+  static void permute(Container<I>& c, const std::vector<I>& map)
   {
-    std::vector<std::size_t> dest(map.size());
-    std::size_t tail = n;
+    const std::vector<std::size_t> compact = c.collect_garbage(Garbage_collection::KEEP_ORDER);
+    std::vector<std::size_t> dest(c.num_indices());
     for(std::size_t i = 0; i < map.size(); ++i)
-      dest[i] = map[i].is_valid() ? std::size_t(map[i]) : tail++;
+      if(map[i].is_valid())
+        dest[compact[i]] = std::size_t(map[i]);
     for(std::size_t i = 0; i < dest.size(); ++i)
       while(dest[i] != i) {
         const std::size_t j = dest[i];
@@ -631,38 +566,30 @@ private:
   {
     if constexpr(std::is_same_v<I, Vertex_index>) {
       if constexpr(std::is_same_v<T, Face_index>) if(pm == vface_) return true;
-      if constexpr(std::is_same_v<T, bool>)       if(pm == vremoved_) return true;
     } else {
       if constexpr(std::is_same_v<T, std::array<Vertex_index, 3>>) if(pm == fvertices_) return true;
       if constexpr(std::is_same_v<T, std::array<Face_index, 3>>)   if(pm == fneighbors_) return true;
-      if constexpr(std::is_same_v<T, bool>)                         if(pm == fremoved_) return true;
     }
     return false;
   }
 
   // Binds the internal maps, creating the properties if needed (after a copy
-  // the properties already exist in the cloned containers).
+  // the properties already exist in the copied containers). The removal
+  // flags, "v:removed" and "f:removed", are those of the containers.
   void init_internal_maps()
   {
-    vface_      = vprops_.add<Face_index>("v:face").first;
-    vremoved_   = vprops_.add<bool>("v:removed", false).first;
-    fvertices_  = fprops_.add<std::array<Vertex_index, 3>>("f:vertices").first;
-    fneighbors_ = fprops_.add<std::array<Face_index, 3>>("f:neighbors").first;
-    fremoved_   = fprops_.add<bool>("f:removed", false).first;
+    vface_      = vprops_.get_or_add_property<Face_index>("v:face").first;
+    fvertices_  = fprops_.get_or_add_property<std::array<Vertex_index, 3>>("f:vertices").first;
+    fneighbors_ = fprops_.get_or_add_property<std::array<Face_index, 3>>("f:neighbors").first;
   }
 
-  Container<Vertex_index> vprops_;
-  Container<Face_index>   fprops_;
+  Container<Vertex_index> vprops_{"v:removed"};
+  Container<Face_index>   fprops_{"f:removed"};
 
   Property_map<Vertex_index, Face_index>                  vface_;
-  Property_map<Vertex_index, bool>                        vremoved_;
   Property_map<Face_index, std::array<Vertex_index, 3>>   fvertices_;
   Property_map<Face_index, std::array<Face_index, 3>>     fneighbors_;
-  Property_map<Face_index, bool>                          fremoved_;
 
-  std::vector<size_type> vfree_, ffree_;
-  size_type removed_vertices_ = 0;
-  size_type removed_faces_ = 0;
   int dimension_ = -2;
 };
 
@@ -683,11 +610,11 @@ Indexed_triangulation_data_structure_2::container<Indexed_triangulation_data_str
 template <>
 inline Indexed_triangulation_data_structure_2::size_type
 Indexed_triangulation_data_structure_2::capacity<Indexed_triangulation_data_structure_2::Vertex_index>() const
-{ return size_type(vprops_.size()); }
+{ return size_type(vprops_.num_indices()); }
 template <>
 inline Indexed_triangulation_data_structure_2::size_type
 Indexed_triangulation_data_structure_2::capacity<Indexed_triangulation_data_structure_2::Face_index>() const
-{ return size_type(fprops_.size()); }
+{ return size_type(fprops_.num_indices()); }
 
 /// \endcond
 
