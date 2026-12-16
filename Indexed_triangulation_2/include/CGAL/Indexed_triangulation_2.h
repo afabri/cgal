@@ -109,6 +109,42 @@ template <class Tr, class P>
 bool equal(const Tr& tr, const P& p, const P& q)
 { return compare_xy(tr, p, q) == EQUAL; }
 
+// `perturbed_side_of_oriented_circle()` below, in the degenerate case: kept
+// apart, out of the way of the usual case.
+template <class Tr, class P>
+Oriented_side perturbed_side_of_oriented_circle_degenerate(const Tr& tr, const P& p0, const P& p1, const P& p2, const P& p)
+{
+  const P* points[4] = { &p0, &p1, &p2, &p };
+  std::sort(points, points + 4, [&tr](const P* a, const P* b) { return compare_xy(tr, *a, *b) == SMALLER; });
+  // The leading monomials of the perturbed determinant, in this order: two
+  // iterations suffice when p0, p1, p2 are positively oriented.
+  for(int i = 3; i > 0; --i) {
+    if(points[i] == &p)
+      return ON_NEGATIVE_SIDE;
+    Orientation o;
+    if(points[i] == &p2 && (o = orientation(tr, p0, p1, p)) != COLLINEAR) return Oriented_side(o);
+    if(points[i] == &p1 && (o = orientation(tr, p0, p, p2)) != COLLINEAR) return Oriented_side(o);
+    if(points[i] == &p0 && (o = orientation(tr, p, p1, p2)) != COLLINEAR) return Oriented_side(o);
+  }
+  return ON_NEGATIVE_SIDE;
+}
+
+// The side of `p` with respect to the circle through `p0`, `p1`, `p2`, which
+// are positively oriented, with the symbolic perturbation of `Triangulation_2`
+// [Devillers and Teillaud]: when the four points are cocircular, the answer
+// is never ON_ORIENTED_BOUNDARY, so that the Delaunay triangulation is unique,
+// whatever the order of insertion. The points are perturbed in their
+// lexicographic order.
+//
+// `os` is the result of the exact test, computed by the caller: the test
+// stays inlined there, and only a tie calls the degenerate case.
+template <class Tr, class P>
+Oriented_side perturbed_side_of_oriented_circle(Oriented_side os, const Tr& tr,
+                                                const P& p0, const P& p1, const P& p2, const P& p)
+{
+  return os != ON_ORIENTED_BOUNDARY ? os : perturbed_side_of_oriented_circle_degenerate(tr, p0, p1, p2, p);
+}
+
 template <class Tr>
 typename boost::graph_traits<Tr>::face_descriptor any_finite_face(const Tr& tr)
 {
@@ -191,9 +227,13 @@ void lawson_flips(std::vector<Vertex_pair<Tr>> stack, Tr& tr)
     const auto [f, k] = *e;
     const auto n = neighbor(f, k, tds);
     if(is_infinite(f, tr) || is_infinite(n, tr) || is_constrained(f, k, tr)) continue;
-    if(tr.geom_traits().side_of_oriented_circle_2_object()(
-         point(f, 0, tr), point(f, 1, tr), point(f, 2, tr), point_across(f, k, tr)) != ON_POSITIVE_SIDE)
-      continue;
+    {
+      const auto& a = point(f, 0, tr); const auto& b = point(f, 1, tr); const auto& c = point(f, 2, tr);
+      const auto& d = point_across(f, k, tr);
+      const Oriented_side os = tr.geom_traits().side_of_oriented_circle_2_object()(a, b, c, d);
+      if(perturbed_side_of_oriented_circle(os, tr, a, b, c, d) != ON_POSITIVE_SIDE)
+        continue;
+    }
     const auto c1 = vertex(f, k, tds), c2 = mirror_vertex(f, k, tds);
     flip(f, k, tds, vis);
     stack.insert(stack.end(), { { u, c1 }, { c1, w }, { w, c2 }, { c2, u } });
@@ -457,7 +497,10 @@ struct Delaunay_triangulation_variant : Triangulation_variant_base
   template <class Tr>
   bool ear_conflict(const typename Tr::Point& p, const typename Tr::Point& w, const typename Tr::Point& q,
                     const typename Tr::Point& x, const Tr& tr) const
-  { return tr.geom_traits().side_of_oriented_circle_2_object()(p, w, q, x) == ON_POSITIVE_SIDE; }
+  {
+    const Oriented_side os = tr.geom_traits().side_of_oriented_circle_2_object()(p, w, q, x);
+    return ITR_internal::perturbed_side_of_oriented_circle(os, tr, p, w, q, x) == ON_POSITIVE_SIDE;
+  }
 
   template <class Tr>
   void after_hole_filled(const std::vector<std::pair<typename boost::graph_traits<Tr>::vertex_descriptor,
@@ -467,8 +510,10 @@ struct Delaunay_triangulation_variant : Triangulation_variant_base
   template <class Tr>
   Repair_action repair_action(typename boost::graph_traits<Tr>::face_descriptor f, int i, const Tr& tr) const
   {
-    return tr.geom_traits().side_of_oriented_circle_2_object()(
-             point(f, 0, tr), point(f, 1, tr), point(f, 2, tr), point_across(f, i, tr)) == ON_POSITIVE_SIDE
+    const auto& a = point(f, 0, tr); const auto& b = point(f, 1, tr); const auto& c = point(f, 2, tr);
+    const auto& d = point_across(f, i, tr);
+    const Oriented_side os = tr.geom_traits().side_of_oriented_circle_2_object()(a, b, c, d);
+    return ITR_internal::perturbed_side_of_oriented_circle(os, tr, a, b, c, d) == ON_POSITIVE_SIDE
            ? Repair_action::FLIP : Repair_action::KEEP;
   }
   /// \endcond

@@ -18,6 +18,46 @@
 
 namespace CGAL {
 
+/// \cond SKIP_IN_MANUAL
+namespace ITR_internal {
+
+// `perturbed_power_side()` below, in the degenerate case: kept apart, out of
+// the way of the usual case.
+template <class Tr, class P>
+Oriented_side perturbed_power_side_degenerate(const Tr& tr, const P& p0, const P& p1, const P& p2, const P& p)
+{
+  const P* points[4] = { &p0, &p1, &p2, &p };
+  std::sort(points, points + 4, [&tr](const P* a, const P* b) { return compare_xy(tr, *a, *b) == SMALLER; });
+  // The leading monomials of the perturbed determinant, in this order: two
+  // iterations suffice when p0, p1, p2 are positively oriented.
+  for(int i = 3; i > 1; --i) {
+    if(points[i] == &p)
+      return ON_NEGATIVE_SIDE;
+    Orientation o;
+    if(points[i] == &p2 && (o = orientation(tr, p0, p1, p)) != COLLINEAR) return Oriented_side(o);
+    if(points[i] == &p1 && (o = orientation(tr, p0, p, p2)) != COLLINEAR) return Oriented_side(o);
+    if(points[i] == &p0 && (o = orientation(tr, p, p1, p2)) != COLLINEAR) return Oriented_side(o);
+  }
+  CGAL_assertion(false);
+  return ON_NEGATIVE_SIDE;
+}
+
+// The power test of `p` against the power circle of `p0`, `p1`, `p2`, which
+// are positively oriented, with the symbolic perturbation of
+// `Regular_triangulation_2`: on a tie the answer is never
+// ON_ORIENTED_BOUNDARY, so that the regular triangulation and the set of
+// hidden points are unique, whatever the order of insertion. `os` is the
+// result of the exact test, computed by the caller, as in
+// `perturbed_side_of_oriented_circle()`.
+template <class Tr, class P>
+Oriented_side perturbed_power_side(Oriented_side os, const Tr& tr, const P& p0, const P& p1, const P& p2, const P& p)
+{
+  return os != ON_ORIENTED_BOUNDARY ? os : perturbed_power_side_degenerate(tr, p0, p1, p2, p);
+}
+
+} // namespace ITR_internal
+/// \endcond
+
 /*!
 \ingroup PkgIndexedTriangulation2Variants
 
@@ -153,14 +193,12 @@ public:
       return std::make_pair(v, true);
     }
     case Locate_type::FACE:
-      if(gt.power_side_of_oriented_power_circle_2_object()(
-           point(lr.face, 0, tr), point(lr.face, 1, tr), point(lr.face, 2, tr), p) == ON_POSITIVE_SIDE)
+      if(power_side(lr.face, p, tr) == ON_POSITIVE_SIDE)
         return std::nullopt;
       break;
     case Locate_type::EDGE:
       if(dim == 2) {
-        if(gt.power_side_of_oriented_power_circle_2_object()(
-             point(lr.face, 0, tr), point(lr.face, 1, tr), point(lr.face, 2, tr), p) == ON_POSITIVE_SIDE)
+        if(power_side(lr.face, p, tr) == ON_POSITIVE_SIDE)
           return std::nullopt;
       } else if(gt.power_side_of_bounded_power_circle_2_object()(
                   point(vertex(lr.face, 0, tds), tr), point(vertex(lr.face, 1, tds), tr), p) == ON_BOUNDED_SIDE)
@@ -210,11 +248,23 @@ public:
     hidden_next_[v] = V();
   }
 
+  // the perturbed power test of `p` against the finite face `f`
+  template <class Tr>
+  static Oriented_side power_side(F f, const typename Tr::Point& p, const Tr& tr)
+  {
+    const auto& a = point(f, 0, tr); const auto& b = point(f, 1, tr); const auto& c = point(f, 2, tr);
+    const Oriented_side os = tr.geom_traits().power_side_of_oriented_power_circle_2_object()(a, b, c, p);
+    return ITR_internal::perturbed_power_side(os, tr, a, b, c, p);
+  }
+
   // an ear is regular if no other vertex of the hole is below its lifted plane
   template <class Tr>
   bool ear_conflict(const typename Tr::Point& p, const typename Tr::Point& w, const typename Tr::Point& q,
                     const typename Tr::Point& x, const Tr& tr) const
-  { return tr.geom_traits().power_side_of_oriented_power_circle_2_object()(p, w, q, x) == ON_POSITIVE_SIDE; }
+  {
+    const Oriented_side os = tr.geom_traits().power_side_of_oriented_power_circle_2_object()(p, w, q, x);
+    return ITR_internal::perturbed_power_side(os, tr, p, w, q, x) == ON_POSITIVE_SIDE;
+  }
 
   template <class Tr>
   std::vector<V> extract_for_rebuild(Tr& tr)
@@ -266,8 +316,7 @@ public:
   template <class Tr>
   Repair_action repair_action(F f, int i, const Tr& tr) const
   {
-    if(tr.geom_traits().power_side_of_oriented_power_circle_2_object()(
-         point(f, 0, tr), point(f, 1, tr), point(f, 2, tr), point_across(f, i, tr)) != ON_POSITIVE_SIDE)
+    if(power_side(f, point_across(f, i, tr), tr) != ON_POSITIVE_SIDE)
       return Repair_action::KEEP;
 
     // the quadrilateral (v, x, c, y) is convex iff it turns left at x and y

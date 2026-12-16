@@ -205,8 +205,10 @@ public:
   Repair_action repair_action(F f, int i, const Tr& tr) const
   {
     if(!Delaunay || cm_[f][i]) return Repair_action::KEEP;
-    return tr.geom_traits().side_of_oriented_circle_2_object()(
-             point(f, 0, tr), point(f, 1, tr), point(f, 2, tr), point_across(f, i, tr)) == ON_POSITIVE_SIDE
+    const auto& a = point(f, 0, tr); const auto& b = point(f, 1, tr); const auto& c = point(f, 2, tr);
+    const auto& d = point_across(f, i, tr);
+    const Oriented_side os = tr.geom_traits().side_of_oriented_circle_2_object()(a, b, c, d);
+    return ITR_internal::perturbed_side_of_oriented_circle(os, tr, a, b, c, d) == ON_POSITIVE_SIDE
            ? Repair_action::FLIP : Repair_action::KEEP;
   }
 

@@ -290,6 +290,16 @@ For weighted points, the location uses the bare point.
    it, hide one of its vertices, or postpone it until other flips have been
    done.
 
+When four or more points are cocircular, the Delaunay triangulation is not
+unique, nor, with ties in the power tests, the regular triangulation and its
+set of hidden points. As in \ref PkgTriangulation2, the Delaunay, constrained
+Delaunay, regular and periodic variants then choose one particular
+triangulation with the symbolic perturbation of \cgalCite{cgal:dt-pvr3d-03},
+in the lexicographic order of the points: the triangulation does not depend on
+the order of insertion, a removal gives the triangulation of the remaining
+points, and both are the triangulations of \ref PkgTriangulation2. The
+perturbation only acts when an exact test returns a tie.
+
 \subsection ITR2_Triangulation_Removal Removal
 
 \link PkgIndexedTriangulation2Removal `remove(v, tr)`\endlink removes a vertex. The indices of the other vertices do not
@@ -544,6 +554,7 @@ constraint against its input polyline.
 | `Constrained_triangulation_plus_2<Tr>` (inheritance) | `Constraint_hierarchy<Base>` (an observer variant) |
 | `Periodic_2_Delaunay_triangulation_2`, 9-sheeted covering | `Flat_torus_space`, offsets as a property, dummy points |
 | infinite vertex stored as a handle | the vertex of index 0 |
+| symbolic perturbation in `side_of_oriented_circle()` and `power_test()` | the same perturbation in the variants' repair, ear and hiding tests |
 | `remove()` members of each class, `Triangulation_data_structure_2::remove_degree_3()`, ... | one \link PkgIndexedTriangulation2Removal `remove()`\endlink: ear flips, variant hooks |
 | `Finite_vertices_iterator`, a filter iterator | \link PkgIndexedTriangulation2Graph `vertices(tr)`\endlink: the iterator over all vertices, from the second one |
 
