@@ -18,6 +18,7 @@
 #include <CGAL/hilbert_sort.h>
 #include <CGAL/Spatial_sort_traits_adapter_2.h>
 #include <CGAL/property_map.h>
+#include <boost/container/small_vector.hpp>
 #include <boost/property_map/function_property_map.hpp>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <CGAL/enum.h>
@@ -30,7 +31,6 @@
 #include <iterator>
 #include <optional>
 #include <tuple>
-#include <random>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -200,6 +200,18 @@ void lawson_flips(std::vector<Vertex_pair<Tr>> stack, Tr& tr)
   }
 }
 
+// The random choice of the first edge tested by the walks: a linear
+// congruential generator, and its high bits mapped to {0, 1, 2} by a
+// multiplication. Cheaper than `std::minstd_rand` and `% 3`.
+template <class F>
+std::uint32_t walk_seed(F f) { return std::uint32_t(f) * 2654435761u + 1; }
+
+inline int walk_first(std::uint32_t& rng)
+{
+  rng = rng * 1664525u + 1013904223u;
+  return int((std::uint64_t(rng) * 3) >> 32);
+}
+
 // Remembering stochastic walk in dimension 2, from `f`, with the query point
 // in the frame `off` of `f`. Terminates on any triangulation, not only
 // Delaunay ones. Stops when entering an infinite face.
@@ -212,38 +224,41 @@ walk(const typename Tr::Point& p, const Tr& tr,
   const auto& tds = tr.tds();
   const auto& space = tr.space();
 
-  std::minstd_rand rng(std::uint32_t(f) + 1);
+  std::uint32_t rng = ITR_internal::walk_seed(f);
   F prev;
   for(;;) {
     if(is_infinite(f, tr))
       return { Locate_type::OUTSIDE_CONVEX_HULL, f, -1, off };
 
     decltype(auto) q = space.translate(p, off, tr);
-    const int first = int(rng() % 3);
+    const int first = ITR_internal::walk_first(rng);
+    Orientation o[3];
     bool moved = false;
     for(int k = 0; k < 3 && !moved; ++k) {
       const int i = (first + k) % 3;
       const F n = neighbor(f, i, tds);
-      if(n == prev) continue;
-      if(orientation(tr, point(f, ccw(i), tr), point(f, cw(i), tr), q) == RIGHT_TURN) {
+      // the edge we came through: q is strictly on the side of f
+      if(n == prev) { o[i] = LEFT_TURN; continue; }
+      o[i] = orientation(tr, point(f, ccw(i), tr), point(f, cw(i), tr), q);
+      if(o[i] == RIGHT_TURN) {
         off = space.offset_to_neighbor(off, f, i, tr);
         prev = f;
         f = n;
         moved = true;
       }
     }
-    if(!moved) break;
-  }
+    if(moved) continue;
 
-  decltype(auto) q = space.translate(p, off, tr);
-  int zeros = 0, zero_i = -1, nonzero_i = -1;
-  for(int i = 0; i < 3; ++i) {
-    if(orientation(tr, point(f, ccw(i), tr), point(f, cw(i), tr), q) == COLLINEAR) { ++zeros; zero_i = i; }
-    else nonzero_i = i;
+    // all three orientations are known: none is a right turn
+    int zeros = 0, zero_i = -1, nonzero_i = -1;
+    for(int i = 0; i < 3; ++i) {
+      if(o[i] == COLLINEAR) { ++zeros; zero_i = i; }
+      else nonzero_i = i;
+    }
+    if(zeros == 0) return { Locate_type::FACE, f, -1, off };
+    if(zeros == 1) return { Locate_type::EDGE, f, zero_i, off };
+    return { Locate_type::VERTEX, f, nonzero_i, off };
   }
-  if(zeros == 0) return { Locate_type::FACE, f, -1, off };
-  if(zeros == 1) return { Locate_type::EDGE, f, zero_i, off };
-  return { Locate_type::VERTEX, f, nonzero_i, off };
 }
 
 // Whether `r` is to the right of the line (p, q), evaluated in `double` on
@@ -276,11 +291,11 @@ inexact_walk(const typename Tr::Point& p, const Tr& tr,
   const auto& tds = tr.tds();
   const auto& space = tr.space();
 
-  std::minstd_rand rng(std::uint32_t(f) + 1);
+  std::uint32_t rng = walk_seed(f);
   F prev;
   for(int step = 0; step < max_steps && !is_infinite(f, tr); ++step) {
     decltype(auto) q = space.translate(p, off, tr);
-    const int first = int(rng() % 3);
+    const int first = walk_first(rng);
     bool moved = false;
     for(int k = 0; k < 3 && !moved; ++k) {
       const int i = (first + k) % 3;
@@ -1340,7 +1355,8 @@ template <class Tr> void restore_after_insertion(typename boost::graph_traits<Tr
   using F = typename boost::graph_traits<Tr>::face_descriptor;
   auto& tds = tr.tds();
   auto vis = ITR_internal::make_visitor(tr);
-  std::vector<F> stack, postponed;
+  // inline storage: no allocation for the usual number of faces
+  boost::container::small_vector<F, 64> stack, postponed;
   for(F f : faces_around_vertex(v, tds)) stack.push_back(f);
   bool progress = false;
 
@@ -1485,7 +1501,8 @@ sorted with `CGAL::spatial_sort()`, unless the variant keeps the order of
 insertion (`Variant::sort_range_insertion` is `false`, as for
 `Basic_triangulation_variant`, whose triangulation depends on that order).
 Each point is then located from the vertex of the previous one, so that the
-walks are short. The points are sorted on their bare points, the weighted
+walks are short. Memory for the new vertices and faces is reserved first,
+when the number of points is known (forward iterators). The points are sorted on their bare points, the weighted
 points of a regular triangulation included.
 
 \tparam InputIterator an input iterator with value type `Tr::Point`
@@ -1497,6 +1514,12 @@ std::size_t insert(InputIterator first, InputIterator last, Tr& tr)
   using GT = typename Tr::Geom_traits;
   const std::size_t n = tr.tds().number_of_vertices();
 
+  // room for n more vertices: each one adds at most two faces
+  auto reserve = [&tr](std::size_t n) {
+    auto& tds = tr.tds();
+    using S = typename Tr::size_type;
+    tds.reserve(S(tds.number_of_vertices() + n + 1), S(tds.number_of_faces() + 2 * n + 2));
+  };
   auto insert_all = [&tr](auto begin, auto end) {
     typename boost::graph_traits<Tr>::face_descriptor hint;
     for(; begin != end; ++begin) {
@@ -1519,8 +1542,12 @@ std::size_t insert(InputIterator first, InputIterator last, Tr& tr)
       spatial_sort(points.begin(), points.end(),
                    Sort_traits(Pmap(tr.geom_traits().construct_point_2_object()), tr.geom_traits()));
     }
+    reserve(points.size());
     insert_all(points.cbegin(), points.cend());
   } else {
+    using Category = typename std::iterator_traits<InputIterator>::iterator_category;
+    if constexpr(std::is_base_of_v<std::forward_iterator_tag, Category>)
+      reserve(std::size_t(std::distance(first, last)));
     insert_all(first, last);
   }
   return std::size_t(tr.tds().number_of_vertices()) - n;

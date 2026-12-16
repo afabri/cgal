@@ -629,10 +629,14 @@ using ITDS_2 = Indexed_triangulation_data_structure_2;
 /// \addtogroup PkgIndexedTriangulation2TDSFunctions
 /// @{
 
+// Written with `?:` rather than `% 3`, which compiles to a multiplication
+// and shifts: these are on every path of insertion and location.
 /// The index following `i` counterclockwise in a face: `(i + 1) % 3`.
-inline constexpr int ccw(int i) { return (i + 1) % 3; }
+/// \pre `0 <= i < 3`
+inline constexpr int ccw(int i) { return i == 2 ? 0 : i + 1; }
 /// The index following `i` clockwise in a face: `(i + 2) % 3`.
-inline constexpr int cw(int i)  { return (i + 2) % 3; }
+/// \pre `0 <= i < 3`
+inline constexpr int cw(int i)  { return i == 0 ? 2 : i - 1; }
 
 /// The vertices which are not removed.
 inline ITDS_2::Vertex_range vertices(const ITDS_2& tds) { return tds.vertices(); }
@@ -710,16 +714,31 @@ inline int index(ITDS_2::Face_index f, ITDS_2::Face_index n, const ITDS_2& tds)
 /// The index of `f` in \link PkgIndexedTriangulation2TDSFunctions `neighbor(f, i, tds)`\endlink. It is found through a shared
 /// vertex, so it is correct even when the two faces share two edges.
 /// \pre `dimension(tds) >= 1`
+/// \cond SKIP_IN_MANUAL
+namespace ITDS_2_internal {
+// `mirror_index()` in dimension 2: small enough to be inlined, also in flip()
+// and insert_in_face(), which call it directly. A call that is not inlined
+// forces the values live across it out of the registers: a third of the
+// instructions of flip() were loads and stores on the stack.
+inline int mirror_index_2(ITDS_2::Face_index f, int i, const ITDS_2& tds)
+{
+  CGAL_precondition(tds.dimension() == 2);
+  return ccw(index(tds.neighbor(f, i), tds.vertex(f, ccw(i)), tds));
+}
+
+inline int mirror_index_1(ITDS_2::Face_index f, int i, const ITDS_2& tds)
+{
+  CGAL_precondition(i == 0 || i == 1);
+  return 1 - index(tds.neighbor(f, i), tds.vertex(f, i == 0 ? 1 : 0), tds);
+}
+} // namespace ITDS_2_internal
+/// \endcond
+
 inline int mirror_index(ITDS_2::Face_index f, int i, const ITDS_2& tds)
 {
   CGAL_precondition(tds.dimension() >= 1);
-  const ITDS_2::Face_index n = tds.neighbor(f, i);
-  if(tds.dimension() == 1) {
-    CGAL_precondition(i == 0 || i == 1);
-    const int j = index(n, tds.vertex(f, i == 0 ? 1 : 0), tds);
-    return 1 - j;
-  }
-  return ccw(index(n, tds.vertex(f, ccw(i)), tds));
+  return tds.dimension() == 2 ? ITDS_2_internal::mirror_index_2(f, i, tds)
+                              : ITDS_2_internal::mirror_index_1(f, i, tds);
 }
 
 /// The vertex of \link PkgIndexedTriangulation2TDSFunctions `neighbor(f, i, tds)`\endlink opposite to `f`.
@@ -1342,7 +1361,7 @@ ITDS_2::Vertex_index insert_in_face(ITDS_2::Face_index f, ITDS_2& tds, Visitor&&
   vis.after_add_vertex(v);
   const auto v0 = tds.vertex(f, 0), v1 = tds.vertex(f, 1), v2 = tds.vertex(f, 2);
   const F n1 = tds.neighbor(f, 1), n2 = tds.neighbor(f, 2);
-  const int i1 = mirror_index(f, 1, tds), i2 = mirror_index(f, 2, tds);
+  const int i1 = ITDS_2_internal::mirror_index_2(f, 1, tds), i2 = ITDS_2_internal::mirror_index_2(f, 2, tds);
 
   const F f1 = tds.add_face(v0, v, v2);
   const F f2 = tds.add_face(v0, v1, v);
@@ -1372,13 +1391,13 @@ void flip(ITDS_2::Face_index f, int i, ITDS_2& tds, Visitor&& vis = Visitor())
   using F = ITDS_2::Face_index;
 
   const F n = tds.neighbor(f, i);
-  const int ni = mirror_index(f, i, tds);
+  const int ni = ITDS_2_internal::mirror_index_2(f, i, tds);
   const auto v_cw = tds.vertex(f, cw(i)), v_ccw = tds.vertex(f, ccw(i));
 
   const F tr = tds.neighbor(f, ccw(i));
-  const int tri = mirror_index(f, ccw(i), tds);
+  const int tri = ITDS_2_internal::mirror_index_2(f, ccw(i), tds);
   const F bl = tds.neighbor(n, ccw(ni));
-  const int bli = mirror_index(n, ccw(ni), tds);
+  const int bli = ITDS_2_internal::mirror_index_2(n, ccw(ni), tds);
 
   tds.set_vertex(f, cw(i), tds.vertex(n, ni));
   tds.set_vertex(n, cw(ni), tds.vertex(f, i));
