@@ -95,6 +95,16 @@ public:
   { return f.is_valid() ? (os << 'f' << f.idx()) : (os << "f-null"); }
 };
 
+// The slot `i` of a face stores the opposite of its edge `i`: the neighbor
+// `g` and, in dimension 2, the index `j` with `neighbor(g, j) == f`, encoded
+// as `4 * g + j`. The neighbor is decoded by an arithmetic shift, which keeps
+// the null code (all bits set) null. In dimension 1 the index bits are not
+// maintained.
+struct Opposite
+{
+  std::uint32_t code = ~std::uint32_t(0);
+};
+
 // The halfedge of face `f` opposite to its vertex `i`, encoded as `3 * f + i`.
 // It goes from `vertex(f, ccw(i))` to `vertex(f, cw(i))`.
 class Halfedge_index : public Index<Halfedge_index>
@@ -183,7 +193,9 @@ of a face are distinct, two faces share at most one edge); the geometric layer
 guarantees it.
 
 The internal property maps are `"v:face"`, `"v:removed"`, `"f:vertices"`,
-`"f:neighbors"` and `"f:removed"`; they cannot be removed.
+`"f:opposites"` and `"f:removed"`; they cannot be removed. `"f:opposites"`
+stores, for each edge of a face, the neighbor and the index of the edge in it,
+in 32 bits: the number of faces is less than \f$ 2^{29} \f$.
 
 \cgalModels{IndexedTriangulationDataStructure_2}
 */
@@ -201,6 +213,9 @@ public:
   using Vertex_index = ITDS_2_internal::Vertex_index;
   /// The face index. Default constructed, it is the null face.
   using Face_index   = ITDS_2_internal::Face_index;
+private:
+  using Opposite     = ITDS_2_internal::Opposite;
+public:
   /// The halfedge index: the halfedge of face `f` opposite to its vertex `i`,
   /// constructed as `Halfedge_index(f, i)` and encoded as `3 * f + i`. It
   /// goes from `vertex(f, ccw(i))` to `vertex(f, cw(i))`. `h.face()` and
@@ -296,7 +311,7 @@ public:
     fprops_.swap(o.fprops_);
     swap(vface_, o.vface_);
     swap(fvertices_, o.fvertices_);
-    swap(fneighbors_, o.fneighbors_);
+    swap(fopposites_, o.fopposites_);
     swap(dimension_, o.dimension_);
   }
 
@@ -327,6 +342,7 @@ public:
                       Vertex_index v1 = Vertex_index(),
                       Vertex_index v2 = Vertex_index())
   {
+    CGAL_precondition(fprops_.num_indices() < (size_type(1) << 29));   // the encoding of Opposite
     const Face_index f = fprops_.emplace();
     fvertices_[f] = { v0, v1, v2 };
     return f;
@@ -428,7 +444,9 @@ public:
       Face_index f(i);
       for(int j = 0; j < 3; ++j) {
         fvertices_[f][j] = new_v(fvertices_[f][j]);
-        fneighbors_[f][j] = new_f(fneighbors_[f][j]);
+        Opposite& o = fopposites_[f][j];
+        const Face_index g = new_f(decode(o));
+        o.code = g.is_valid() ? (size_type(g) << 2) | (o.code & 3) : ~size_type(0);
       }
     }
   }
@@ -491,9 +509,59 @@ public:
   void set_vertex(Face_index f, int i, Vertex_index v) { CGAL_precondition(0 <= i && i < 3); fvertices_[f][i] = v; }
 
   /// The neighbor of `f` opposite to its vertex `i`.
-  Face_index neighbor(Face_index f, int i) const { CGAL_precondition(0 <= i && i < 3); return fneighbors_[f][i]; }
-  /// Sets the neighbor of `f` opposite to its vertex `i`.
-  void set_neighbor(Face_index f, int i, Face_index n) { CGAL_precondition(0 <= i && i < 3); fneighbors_[f][i] = n; }
+  Face_index neighbor(Face_index f, int i) const { CGAL_precondition(0 <= i && i < 3); return decode(fopposites_[f][i]); }
+
+  /// In dimension 2, the index `j` with `neighbor(neighbor(f, i), j) == f`,
+  /// which `mirror_index()` returns. It is stored with the neighbor.
+  /// \pre `dimension() == 2`
+  int opposite_index(Face_index f, int i) const
+  {
+    CGAL_precondition(dimension_ == 2 && 0 <= i && i < 3);
+    return int(fopposites_[f][i].code & 3);
+  }
+
+  /// Makes the edge `i` of `f` and the edge `j` of `g` opposite to each other:
+  /// `neighbor(f, i) == g` with `opposite_index(f, i) == j`, and conversely.
+  void link(Face_index f, int i, Face_index g, int j)
+  {
+    set_opposite(f, i, g, j);
+    set_opposite(g, j, f, i);
+  }
+
+  /// Sets the edge `i` of `f` only: `neighbor(f, i) == g` and
+  /// `opposite_index(f, i) == j`.
+  /// \note The edge `j` of `g` is not changed: the adjacency is not valid until
+  /// it is set to `(f, i)` as well. Prefer `link()`, which sets both.
+  void set_opposite(Face_index f, int i, Face_index g, int j)
+  {
+    CGAL_precondition(0 <= i && i < 3 && 0 <= j && j < 3);
+    fopposites_[f][i].code = g.is_valid() ? (size_type(g) << 2) | size_type(j) : ~size_type(0);
+  }
+
+  /// Sets the neighbor of `f` opposite to its vertex `i`, without its
+  /// opposite index.
+  /// \note In dimension 2, `mirror_index(f, i)` is then wrong until the
+  /// opposite index is set, with `set_opposite()`, `link()` or
+  /// `update_opposite_indices()`. Below dimension 2 the opposite indices are
+  /// not used.
+  void set_neighbor(Face_index f, int i, Face_index g) { set_opposite(f, i, g, 0); }
+
+  /// Computes the opposite indices of all faces from their neighbors, after
+  /// the adjacencies have been set with `set_neighbor()`: when the dimension
+  /// becomes 2.
+  /// \pre `dimension() == 2`, and the neighbors are reciprocal
+  void update_opposite_indices()
+  {
+    CGAL_precondition(dimension_ == 2);
+    for(Face_index f : faces())
+      for(int i = 0; i < 3; ++i) {
+        const Face_index g = neighbor(f, i);
+        const Vertex_index a = vertex(f, i == 2 ? 0 : i + 1);
+        int k = 0;
+        while(vertex(g, k) != a) ++k;
+        set_opposite(f, i, g, k == 2 ? 0 : k + 1);   // ccw of the index of `a` in `g`
+      }
+  }
   /// @}
 
   /// \name Property Maps
@@ -568,7 +636,7 @@ private:
       if constexpr(std::is_same_v<T, Face_index>) if(pm == vface_) return true;
     } else {
       if constexpr(std::is_same_v<T, std::array<Vertex_index, 3>>) if(pm == fvertices_) return true;
-      if constexpr(std::is_same_v<T, std::array<Face_index, 3>>)   if(pm == fneighbors_) return true;
+      if constexpr(std::is_same_v<T, std::array<Opposite, 3>>)     if(pm == fopposites_) return true;
     }
     return false;
   }
@@ -580,7 +648,7 @@ private:
   {
     vface_      = vprops_.get_or_add_property<Face_index>("v:face").first;
     fvertices_  = fprops_.get_or_add_property<std::array<Vertex_index, 3>>("f:vertices").first;
-    fneighbors_ = fprops_.get_or_add_property<std::array<Face_index, 3>>("f:neighbors").first;
+    fopposites_ = fprops_.get_or_add_property<std::array<Opposite, 3>>("f:opposites").first;
   }
 
   Container<Vertex_index> vprops_{"v:removed"};
@@ -588,7 +656,10 @@ private:
 
   Property_map<Vertex_index, Face_index>                  vface_;
   Property_map<Face_index, std::array<Vertex_index, 3>>   fvertices_;
-  Property_map<Face_index, std::array<Face_index, 3>>     fneighbors_;
+  Property_map<Face_index, std::array<Opposite, 3>>       fopposites_;
+
+  static Face_index decode(Opposite o)
+  { return Face_index(size_type(std::int32_t(o.code) >> 2)); }   // keeps the null code null
 
   int dimension_ = -2;
 };
@@ -722,8 +793,7 @@ namespace ITDS_2_internal {
 // instructions of flip() were loads and stores on the stack.
 inline int mirror_index_2(ITDS_2::Face_index f, int i, const ITDS_2& tds)
 {
-  CGAL_precondition(tds.dimension() == 2);
-  return ccw(index(tds.neighbor(f, i), tds.vertex(f, ccw(i)), tds));
+  return tds.opposite_index(f, i);
 }
 
 inline int mirror_index_1(ITDS_2::Face_index f, int i, const ITDS_2& tds)
@@ -751,8 +821,7 @@ inline ITDS_2::Vertex_index mirror_vertex(ITDS_2::Face_index f, int i, const ITD
 inline void set_adjacency(ITDS_2::Face_index f0, int i0, ITDS_2::Face_index f1, int i1, ITDS_2& tds)
 {
   CGAL_precondition(f0 != f1);
-  tds.set_neighbor(f0, i0, f1);
-  tds.set_neighbor(f1, i1, f0);
+  tds.link(f0, i0, f1, i1);
 }
 /// @}
 
@@ -1344,6 +1413,7 @@ inline ITDS_2::Face_index create_tetrahedron(ITDS_2& tds)
   tds.set_face(v2, f0);
   tds.set_face(v3, f0);
   tds.set_dimension(2);
+  tds.update_opposite_indices();
   return f0;
 }
 
@@ -1366,14 +1436,12 @@ ITDS_2::Vertex_index insert_in_face(ITDS_2::Face_index f, ITDS_2& tds, Visitor&&
   const F f1 = tds.add_face(v0, v, v2);
   const F f2 = tds.add_face(v0, v1, v);
 
-  tds.set_neighbor(f1, 0, f);  tds.set_neighbor(f1, 1, n1); tds.set_neighbor(f1, 2, f2);
-  tds.set_neighbor(f2, 0, f);  tds.set_neighbor(f2, 1, f1); tds.set_neighbor(f2, 2, n2);
-  tds.set_neighbor(n1, i1, f1);
-  tds.set_neighbor(n2, i2, f2);
-
   tds.set_vertex(f, 0, v);
-  tds.set_neighbor(f, 1, f1);
-  tds.set_neighbor(f, 2, f2);
+  tds.link(f1, 0, f, 1);
+  tds.link(f2, 0, f, 2);
+  tds.link(f1, 2, f2, 1);
+  tds.link(f1, 1, n1, i1);
+  tds.link(f2, 2, n2, i2);
 
   if(tds.face(v0) == f) tds.set_face(v0, f2);
   tds.set_face(v, f);
@@ -1402,9 +1470,9 @@ void flip(ITDS_2::Face_index f, int i, ITDS_2& tds, Visitor&& vis = Visitor())
   tds.set_vertex(f, cw(i), tds.vertex(n, ni));
   tds.set_vertex(n, cw(ni), tds.vertex(f, i));
 
-  tds.set_neighbor(f, i, bl);       tds.set_neighbor(bl, bli, f);
-  tds.set_neighbor(f, ccw(i), n);   tds.set_neighbor(n, ccw(ni), f);
-  tds.set_neighbor(n, ni, tr);      tds.set_neighbor(tr, tri, n);
+  tds.link(f, i, bl, bli);
+  tds.link(f, ccw(i), n, ccw(ni));
+  tds.link(n, ni, tr, tri);
 
   if(tds.face(v_cw) == f)  tds.set_face(v_cw, n);
   if(tds.face(v_ccw) == n) tds.set_face(v_ccw, f);
@@ -1412,6 +1480,8 @@ void flip(ITDS_2::Face_index f, int i, ITDS_2& tds, Visitor&& vis = Visitor())
 }
 
 /// Swaps the vertices 0 and 1, and the neighbors 0 and 1, of `f`.
+/// \note In dimension 2 the opposite indices of the neighbors are not updated:
+/// this is for building, before `update_opposite_indices()`.
 template <class Visitor = No_tds_visitor>
 void reorient(ITDS_2::Face_index f, ITDS_2& tds, Visitor&& vis = Visitor())
 {
@@ -1469,12 +1539,12 @@ ITDS_2::Vertex_index insert_in_edge(ITDS_2::Face_index f, int i, ITDS_2& tds, Vi
   tds.set_vertex(f, cw(i), v);
   tds.set_vertex(n, cw(ni), v);
 
-  tds.set_neighbor(f, i, h);       tds.set_neighbor(f, ccw(i), g);
-  tds.set_neighbor(g, 0, n);       tds.set_neighbor(g, 1, fa);      tds.set_neighbor(g, 2, f);
-  tds.set_neighbor(n, ni, g);      tds.set_neighbor(n, ccw(ni), h);
-  tds.set_neighbor(h, 0, f);       tds.set_neighbor(h, 1, nb);      tds.set_neighbor(h, 2, n);
-  tds.set_neighbor(fa, ia, g);
-  tds.set_neighbor(nb, ib, h);
+  tds.link(f, i, h, 0);
+  tds.link(f, ccw(i), g, 2);
+  tds.link(g, 0, n, ni);
+  tds.link(n, ccw(ni), h, 2);
+  tds.link(g, 1, fa, ia);
+  tds.link(h, 1, nb, ib);
 
   tds.set_face(v, f);
   if(tds.face(b) == f) tds.set_face(b, g);
@@ -1504,8 +1574,8 @@ ITDS_2::Face_index detach_degree_3(ITDS_2::Vertex_index x, ITDS_2& tds, Visitor&
   const int k1 = mirror_index(f1, j1, tds), k2 = mirror_index(f2, j2, tds);
 
   tds.set_vertex(f, i, c);
-  tds.set_neighbor(f, ccw(i), o1);  tds.set_neighbor(o1, k1, f);
-  tds.set_neighbor(f, cw(i), o2);   tds.set_neighbor(o2, k2, f);
+  tds.link(f, ccw(i), o1, k1);
+  tds.link(f, cw(i), o2, k2);
   for(auto y : { a, b, c })
     if(tds.face(y) == f1 || tds.face(y) == f2) tds.set_face(y, f);
   tds.set_face(x, F());
@@ -1621,6 +1691,7 @@ ITDS_2::Vertex_index insert_dim_up(ITDS_2& tds,
     }
 
     tds.set_face(v, old[0]);
+    if(dim == 2) tds.update_opposite_indices();
     break;
   }
   }
@@ -1705,6 +1776,7 @@ inline bool is_valid(const ITDS_2& tds, bool verbose = false, int euler_characte
       if(n == f) return fail("face is its own neighbor", f);
       const int j = mirror_index(f, i, tds);
       if(tds.neighbor(n, j) != f) return fail("non reciprocal adjacency", f);
+      if(tds.opposite_index(n, j) != i) return fail("non reciprocal opposite index", f);
       if(tds.vertex(n, cw(j)) != tds.vertex(f, ccw(i)) ||
          tds.vertex(n, ccw(j)) != tds.vertex(f, cw(i)))
         return fail("inconsistent orientation with neighbor", f);

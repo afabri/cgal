@@ -161,6 +161,7 @@ public:
       }
     for(F f : fs) for(int j = 0; j < 3; ++j) tds.set_face(vertex(f, j, tds), f);
     tds.set_dimension(2);
+    tds.update_opposite_indices();
   }
 
   // --- elements ---------------------------------------------------------------

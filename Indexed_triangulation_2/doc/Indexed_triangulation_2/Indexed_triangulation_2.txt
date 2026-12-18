@@ -84,13 +84,20 @@ dimension 2.
 `Indexed_triangulation_data_structure_2` stores vertices and faces as indices,
 `Vertex_index` and `Face_index`, which default-construct to the null element.
 Every datum is a named property, stored in an array per kind of element:
-`"v:face"`, `"f:vertices"` and `"f:neighbors"` hold the connectivity, and
+`"v:face"`, `"f:vertices"` and `"f:opposites"` hold the connectivity, and
 `"v:removed"` and `"f:removed"` the removal flags. Users add their own:
 
 \code{.cpp}
 auto label = tds.add_property_map<Vertex_index, int>("v:label", -1).first;
 put(label, v, 3);
 \endcode
+
+For each edge `i` of a face `f`, `"f:opposites"` stores the neighbor `g`
+together with the index `j` of the same edge in `g`, as in a corner table:
+`mirror_index()` reads `j` instead of searching `g`, which shortens the chain
+of dependent loads in flips and walks. The two sides of an edge are set
+together by `link(f, i, g, j)`. In dimension 1 only the neighbors are kept up
+to date, and the indices are computed in one pass when the dimension becomes 2.
 
 A property map is a handle on its array: it stays valid as long as the
 property is not removed and the data structure is not destroyed, and moving
