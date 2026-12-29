@@ -876,6 +876,7 @@ public:
     : gt_(gt), space_(space), variant_(variant)
   {
     vpm_ = tds_.template add_property_map<vertex_descriptor, Point>("v:point").first;
+    tds_.cache_vertex_property(vpm_);
     space_.initialize(*this);
     variant_.initialize(*this);
   }
@@ -886,6 +887,7 @@ public:
     : tds_(other.tds_), gt_(other.gt_), space_(other.space_), variant_(other.variant_)
   {
     vpm_ = *tds_.template property_map<vertex_descriptor, Point>("v:point");
+    tds_.cache_vertex_property(vpm_);
     space_.attach(*this);
     variant_.attach(*this);
   }
@@ -1131,7 +1133,8 @@ template <class Tr> bool is_constrained(typename boost::graph_traits<Tr>::edge_d
 template <class Tr> decltype(auto) point(typename boost::graph_traits<Tr>::vertex_descriptor v, const Tr& tr)
 {
   CGAL_precondition(!is_infinite(v, tr));
-  return get(tr.point_map(), v);
+  // the cached base address of the points: get(tr.point_map(), v), without the indirections
+  return static_cast<const typename Tr::Point*>(tr.tds().cached_vertex_data())[std::size_t(v)];
 }
 
 /// The point of the vertex `i` of `f`, in the frame of `f`. Geometric code

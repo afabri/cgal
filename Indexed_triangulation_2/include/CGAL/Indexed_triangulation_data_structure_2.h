@@ -313,6 +313,10 @@ public:
     swap(fvertices_, o.fvertices_);
     swap(fopposites_, o.fopposites_);
     swap(dimension_, o.dimension_);
+    swap(cached_vertex_property_, o.cached_vertex_property_);
+    swap(cached_vertex_data_, o.cached_vertex_data_);
+    update_cache();
+    o.update_cache();
   }
 
   /// \cond SKIP_IN_MANUAL
@@ -335,7 +339,12 @@ public:
   /// @{
 
   /// Adds a vertex without incident face (an isolated vertex).
-  Vertex_index add_vertex() { return vprops_.emplace(); }
+  Vertex_index add_vertex()
+  {
+    const Vertex_index v = vprops_.emplace();
+    if(vprops_.capacity() != cache_.vcapacity) update_cache();
+    return v;
+  }
 
   /// Adds the face `(v0, v1, v2)`, with null neighbors.
   Face_index add_face(Vertex_index v0 = Vertex_index(),
@@ -344,7 +353,8 @@ public:
   {
     CGAL_precondition(fprops_.num_indices() < (size_type(1) << 29));   // the encoding of Opposite
     const Face_index f = fprops_.emplace();
-    fvertices_[f] = { v0, v1, v2 };
+    if(fprops_.capacity() != cache_.fcapacity) update_cache();
+    cache_.fvertices[f] = { v0, v1, v2 };
     return f;
   }
 
@@ -449,6 +459,7 @@ public:
         o.code = g.is_valid() ? (size_type(g) << 2) | (o.code & 3) : ~size_type(0);
       }
     }
+    update_cache();
   }
 
   /// Removes all elements; user property maps are kept, and emptied.
@@ -457,6 +468,7 @@ public:
     vprops_.clear();
     fprops_.clear();
     dimension_ = -2;
+    update_cache();
   }
 
   /// Reserves memory for `nv` vertices and `nf` faces.
@@ -464,6 +476,7 @@ public:
   {
     vprops_.reserve(nv);
     fprops_.reserve(nf);
+    update_cache();
   }
 
   /// Releases unused memory.
@@ -471,6 +484,7 @@ public:
   {
     vprops_.shrink_to_fit();
     fprops_.shrink_to_fit();
+    update_cache();
   }
 
   /// @}
@@ -499,17 +513,17 @@ public:
   /// @{
 
   /// A face incident to `v`, null for an isolated vertex.
-  Face_index face(Vertex_index v) const { return vface_[v]; }
+  Face_index face(Vertex_index v) const { return cache_.vface[v]; }
   /// Sets the incident face of `v`.
-  void set_face(Vertex_index v, Face_index f) { vface_[v] = f; }
+  void set_face(Vertex_index v, Face_index f) { cache_.vface[v] = f; }
 
   /// The vertex `i` of `f`.
-  Vertex_index vertex(Face_index f, int i) const { CGAL_precondition(0 <= i && i < 3); return fvertices_[f][i]; }
+  Vertex_index vertex(Face_index f, int i) const { CGAL_precondition(0 <= i && i < 3); return cache_.fvertices[f][i]; }
   /// Sets the vertex `i` of `f`.
-  void set_vertex(Face_index f, int i, Vertex_index v) { CGAL_precondition(0 <= i && i < 3); fvertices_[f][i] = v; }
+  void set_vertex(Face_index f, int i, Vertex_index v) { CGAL_precondition(0 <= i && i < 3); cache_.fvertices[f][i] = v; }
 
   /// The neighbor of `f` opposite to its vertex `i`.
-  Face_index neighbor(Face_index f, int i) const { CGAL_precondition(0 <= i && i < 3); return decode(fopposites_[f][i]); }
+  Face_index neighbor(Face_index f, int i) const { CGAL_precondition(0 <= i && i < 3); return decode(cache_.fopposites[f][i]); }
 
   /// In dimension 2, the index `j` with `neighbor(neighbor(f, i), j) == f`,
   /// which `mirror_index()` returns. It is stored with the neighbor.
@@ -517,7 +531,7 @@ public:
   int opposite_index(Face_index f, int i) const
   {
     CGAL_precondition(dimension_ == 2 && 0 <= i && i < 3);
-    return int(fopposites_[f][i].code & 3);
+    return int(cache_.fopposites[f][i].code & 3);
   }
 
   /// Makes the edge `i` of `f` and the edge `j` of `g` opposite to each other:
@@ -535,7 +549,7 @@ public:
   void set_opposite(Face_index f, int i, Face_index g, int j)
   {
     CGAL_precondition(0 <= i && i < 3 && 0 <= j && j < 3);
-    fopposites_[f][i].code = g.is_valid() ? (size_type(g) << 2) | size_type(j) : ~size_type(0);
+    cache_.fopposites[f][i].code = g.is_valid() ? (size_type(g) << 2) | size_type(j) : ~size_type(0);
   }
 
   /// Sets the neighbor of `f` opposite to its vertex `i`, without its
@@ -649,7 +663,60 @@ private:
     vface_      = vprops_.get_or_add_property<Face_index>("v:face").first;
     fvertices_  = fprops_.get_or_add_property<std::array<Vertex_index, 3>>("f:vertices").first;
     fopposites_ = fprops_.get_or_add_property<std::array<Opposite, 3>>("f:opposites").first;
+    update_cache();
   }
+
+  // The base addresses of the internal arrays, and of one more vertex array
+  // (the points of a triangulation): the accessors read them directly, which
+  // saves the two indirections of a property map (handle -> array -> data).
+  // They are updated by every operation that may move the arrays: a growth
+  // of the capacity, reserve(), shrink_to_fit(), clear(), reorder(), swap(),
+  // copy and move.
+  template <class T>
+  struct Array_ref
+  {
+    T* base = nullptr;
+    T& operator[](std::size_t i) const { return base[i]; }
+  };
+
+  struct Cache
+  {
+    Array_ref<Face_index> vface;
+    Array_ref<std::array<Vertex_index, 3>> fvertices;
+    Array_ref<std::array<Opposite, 3>> fopposites;
+    const void* vertex_data = nullptr;
+    std::size_t vcapacity = 0, fcapacity = 0;
+  };
+
+  void update_cache()
+  {
+    cache_.vface.base      = vface_.array().data();
+    cache_.fvertices.base  = fvertices_.array().data();
+    cache_.fopposites.base = fopposites_.array().data();
+    cache_.vertex_data = cached_vertex_property_ ? cached_vertex_data_(cached_vertex_property_) : nullptr;
+    cache_.vcapacity = vprops_.capacity();
+    cache_.fcapacity = fprops_.capacity();
+  }
+
+public:
+  /// \cond SKIP_IN_MANUAL
+  // Caches the base address of the vertex property `pm` too: for the points
+  // of a triangulation, read by `cached_vertex_data()`.
+  template <class T>
+  void cache_vertex_property(const Property_map<Vertex_index, T>& pm)
+  {
+    cached_vertex_property_ = &pm.array();
+    cached_vertex_data_ = [](const void* a) -> const void*
+                          { return static_cast<const Property_array<Vertex_index, T>*>(a)->data(); };
+    update_cache();
+  }
+  const void* cached_vertex_data() const { return cache_.vertex_data; }
+  /// \endcond
+
+private:
+  Cache cache_;
+  const void* cached_vertex_property_ = nullptr;
+  const void* (*cached_vertex_data_)(const void*) = nullptr;
 
   Container<Vertex_index> vprops_{"v:removed"};
   Container<Face_index>   fprops_{"f:removed"};
