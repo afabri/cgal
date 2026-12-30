@@ -4,46 +4,38 @@
 
 Release date: June 2027
 
-### [CGAL and Boost Property Maps](https://doc.cgal.org/6.4/Manual/packages.html#PkgPropertyMap)
+### [Linear Cell Complex](https://doc.cgal.org/6.4/Manual/packages.html#PkgLinearCellComplex)
+- Added the function [`CGAL::scaled_jacobian_of_hexahedron()`](https://doc.cgal.org/6.3/Linear_cell_complex/group__PkgLinearCellComplexOperations.html)
+  (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,
+  a quality measure between -1 and 1.
+- Added an optional named parameters argument to the function CGAL::IO::write_VTK(), which supports stream_precision() to control the precision of the output stream.
 
-- Added the class template [`CGAL::Property_container`](https://doc.cgal.org/6.4/Property_map/classCGAL_1_1Property__container.html),
-  which stores named properties of elements in one array per property. It removes and reuses elements
-  in constant time, also in groups of consecutive indices, and collects garbage either keeping the order
-  of the elements or filling the holes from the end.
-- Added the class template [`CGAL::Index_base`](https://doc.cgal.org/6.4/Property_map/classCGAL_1_1Index__base.html),
-  a base for typed index classes. They are models of the concept `Index`, and cannot be compared with
-  indices of other types or with integers.
+### [Basic Viewer](https://doc.cgal.org/6.4/Manual/packages.html#PkgBasicViewer)
+- In the same way, a drawer can attach a value to each volume through the new members
+  `is_volume_valued` and `volume_value` (with `volume_value_name` for the legend) of the concept
+  [`GraphicsSceneOptionsWithVolumes`](https://doc.cgal.org/6.3/Basic_viewer/classGraphicsSceneOptionsWithVolumes.html).
+  The linear cell complex drawer supports both face and volume values.
 
-### [Surface Mesh](https://doc.cgal.org/6.4/Manual/packages.html#PkgSurfaceMesh)
+### [Number Types](https://doc.cgal.org/6.4/Manual/packages.html#PkgNumberTypes)
 
-- **Breaking change**: The index types `Vertex_index`, `Halfedge_index`, and `Face_index` now derive from
-  [`CGAL::Index_base`](https://doc.cgal.org/6.4/Property_map/classCGAL_1_1Index__base.html).
-  Comparing an index with an index of another type or with an integer, for example `v > f` or `v > 0`,
-  no longer compiles. Use `v.idx()` to compare with an integer.
-- After `collect_garbage()`, the remaining elements keep their relative order, which keeps later traversals fast.
-- `has_garbage()` now returns `false` once all removed elements have been reused.
-- `add_property_map()` with the name of an existing property of another value type now returns a null
-  property map together with `false`, instead of creating a second property with the same name.
+- **Breaking change**: The precisions of `CORE` (the default relative and absolute precisions of `CORE::Expr`, and the
+  precisions of `CORE::BigFloat` division and square root), which `CGAL::set_precision()` sets for `CORE::BigFloat`
+  intervals, are now thread-local: setting them affects only the calling thread, and every thread starts with the default
+  precisions. Previously they were shared by all threads, so concurrent computations with algebraic numbers (e.g.,
+  arrangements of algebraic curves or of rational functions constructed in different threads) used the precisions of each
+  other, which could produce wrong results or failed assertions.
 
-### [Quadtrees, Octrees, and Orthtrees](https://doc.cgal.org/6.4/Manual/packages.html#PkgOrthtree)
+### [2D Snap Rounding](https://doc.cgal.org/6.4/Manual/packages.html#PkgSnapRounding2) (major changes)
 
-- **Breaking change**: The type `Orthtree_traits_base::Node_index`, used by all traits classes of the package,
-  is now `CGAL::Orthtrees::Node_index` instead of `std::size_t`. It converts implicitly to `std::size_t`,
-  but an integer must be converted explicitly to become a node index, for example `Node_index(0)`,
-  or `tree.root()` instead of `0`. Comparing a node index with an integer no longer compiles.
-  The concept [`OrthtreeTraits`](https://doc.cgal.org/6.4/Orthtree/classOrthtreeTraits.html) now requires
-  `Node_index` to be a model of `Index`; traits classes using `std::size_t` remain valid.
-- `Orthtree::add_property()` with the name of an existing property of another value type now returns
-  a null property map. When called with an empty name, it generates a unique name.
-
-### [3D Point Set](https://doc.cgal.org/6.4/Manual/packages.html#PkgPointSet3)
-
-- Fixed `CGAL::Point_set_3::insert()` after points were removed: it corrupted the indices of other points,
-  and `insert(p)` and `insert(p, n)` wrote the point and the normal to the wrong index.
-- Fixed `normal()` and `normal_map()` after `clear()` or `clear_properties()`, which accessed freed memory.
-- `boost::hash` of `CGAL::Point_set_3::Index` now compiles, as documented by the concept `Hashable`.
-- `add_property_map()` with the name of an existing property of another value type now returns a null
-  property map together with `false`, instead of creating a second property with the same name.
+- Hot-pixel snap rounding now locates the hot pixels a segment intersects with a single kd-tree and a query
+  that approximates the Minkowski sum of the segment and a pixel, rather than its bounding box. The running time
+  no longer depends on the orientation of the input, and the parameter `number_of_kd_trees` of the deprecated
+  function `CGAL::snap_rounding_2()` is ignored. The following types, which are no longer used, have been
+  removed from the concept `HotPixelSnapRoundingTraits_2` and from the traits class
+  `CGAL::Hot_pixel_snap_rounding_traits_2`: `Minkowski_sum_with_pixel_2`, `Iso_rectangle_2`,
+  `Construct_iso_rectangle_2`, `Cartesian_const_iterator_2`, `Construct_cartesian_const_iterator_2`, and
+  `To_double`. The traits class no longer defines `Vector_2`, `Line_2`, `Direction_2`, and
+  `Aff_transformation_2`. The number type `FT` of the concept must now be a model of `RealEmbeddable`.
 
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
@@ -224,6 +216,12 @@ Release date: December 2026
   explicitly instantiates these criteria classes must be updated accordingly.
   `CGAL::Mesh_criteria_3` also uses `C3T3` as its template parameter, but
   continues to accept the triangulation type for backward compatibility.
+- Added a new facet criterion, which bounds the angle between the normals of two neighbor surface facets
+  sharing an edge that is not in the 1D complex. It is set with the named parameter `facet_normal_angle`
+  of `CGAL::Mesh_criteria_3`, or with the new parameter `normal_angle_bound` of the constructor of `CGAL::Mesh_facet_criteria_3`.
+- When meshing with the named parameter `manifold()` or `manifold_with_boundary()`,
+  edges and vertices of the 1D complex (protected features) are now allowed to be non-manifold,
+  and are no longer refined to enforce manifoldness.
 
 ### [Polygon Mesh Processing](https://doc.cgal.org/6.3/Manual/packages.html#PkgPolygonMeshProcessing)
 
@@ -252,6 +250,7 @@ Release date: December 2026
   which duplicates elements so as to achieve a combinatorially manifold structure. The new named parameter
   `number_of_corners` can be used to check if duplication happened by comparing its value to
   the number of vertices of the output mesh.
+- Added the function `edges(const Facet&)` to the class `Triangulation_3` and to the concept `TriangulationDataStructure_3`, which returns the three edges of a facet.
 
 ### [Polygon Mesh Processing - Mesh Repair](https://doc.cgal.org/6.3/Manual/packages.html#PkgPMPMeshRepair)
 
