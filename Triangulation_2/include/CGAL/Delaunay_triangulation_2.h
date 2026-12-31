@@ -17,6 +17,7 @@
 #include <CGAL/license/Triangulation_2.h>
 
 #include <CGAL/Triangulation_2.h>
+#include <CGAL/Spatial_sorting/internal/fast_hilbert_sort_policy.h>
 #include <CGAL/iterator.h>
 #include <CGAL/Object.h>
 
@@ -314,7 +315,7 @@ public:
     size_type n = this->number_of_vertices();
 
     std::vector<Point> points (first, last);
-    spatial_sort (points.begin(), points.end(), geom_traits());
+    spatial_sort (points.begin(), points.end(), geom_traits(), CGAL::internal::Fast_hilbert_sort_policy_2<Geom_traits>());
     Face_handle f;
     for (typename std::vector<Point>::const_iterator p = points.begin(), end = points.end();
          p != end; ++p)
@@ -349,7 +350,8 @@ private:
     typedef Spatial_sort_traits_adapter_2<Geom_traits,Pmap> Search_traits;
 
     spatial_sort(indices.begin(), indices.end(),
-                 Search_traits(make_property_map(points),geom_traits()));
+                 Search_traits(make_property_map(points),geom_traits()),
+                 CGAL::internal::Fast_hilbert_sort_policy_2<Geom_traits>());
 
     Vertex_handle v_hint;
     Face_handle hint;

@@ -15,6 +15,7 @@
 #include <CGAL/license/Triangulation_2.h>
 
 #include <CGAL/Triangulation_2.h>
+#include <CGAL/Spatial_sorting/internal/fast_hilbert_sort_policy.h>
 #include <CGAL/Regular_triangulation_face_base_2.h>
 #include <CGAL/Regular_triangulation_vertex_base_2.h>
 
@@ -421,7 +422,8 @@ public:
     spatial_sort(points.begin(), points.end(),
                  Search_traits_2(
                    boost::make_function_property_map<Weighted_point, Ret, Construct_point_2>(
-                     geom_traits().construct_point_2_object()), geom_traits()));
+                     geom_traits().construct_point_2_object()), geom_traits()),
+                 CGAL::internal::Fast_hilbert_sort_policy_2<Geom_traits>());
 
     Face_handle hint;
     for(typename std::vector<Weighted_point>::const_iterator p = points.begin(),
@@ -491,7 +493,8 @@ private:
                  Search_traits_2(
                    boost::make_function_property_map<
                      std::size_t, Ret, Access_bare_point>(accessor),
-                   geom_traits()));
+                   geom_traits()),
+                 CGAL::internal::Fast_hilbert_sort_policy_2<Geom_traits>());
 
     Face_handle hint;
     Vertex_handle v_hint;
