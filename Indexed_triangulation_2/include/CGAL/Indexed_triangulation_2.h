@@ -15,6 +15,7 @@
 #include <CGAL/Indexed_triangulation_data_structure_2.h>
 #include <CGAL/Triangulation_structural_filtering_traits.h>
 #include <CGAL/spatial_sort.h>
+#include <CGAL/Spatial_sorting/internal/fast_hilbert_sort_policy.h>
 #include <CGAL/hilbert_sort.h>
 #include <CGAL/Spatial_sort_traits_adapter_2.h>
 #include <CGAL/property_map.h>
@@ -1549,7 +1550,9 @@ sorted with `CGAL::spatial_sort()`, unless the variant keeps the order of
 insertion (`Variant::sort_range_insertion` is `false`, as for
 `Basic_triangulation_variant`, whose triangulation depends on that order).
 Each point is then located from the vertex of the previous one, so that the
-walks are short. Memory for the new vertices and faces is reserved first,
+walks are short. The sort uses `CGAL::Hilbert_sort_guarded_middle_policy` if the
+traits provide `Compute_x_2` and `Compute_y_2`, and `CGAL::Hilbert_sort_median_policy`
+otherwise. Memory for the new vertices and faces is reserved first,
 when the number of points is known (forward iterators). The points are sorted on their bare points, the weighted
 points of a regular triangulation included.
 
@@ -1580,7 +1583,7 @@ std::size_t insert(InputIterator first, InputIterator last, Tr& tr)
   if constexpr(Tr::Variant_type::sort_range_insertion) {
     std::vector<Point> points(first, last);
     if constexpr(std::is_same_v<Point, typename GT::Point_2>) {
-      spatial_sort(points.begin(), points.end(), tr.geom_traits());
+      spatial_sort(points.begin(), points.end(), tr.geom_traits(), CGAL::internal::Fast_hilbert_sort_policy_2<GT>());
     } else {
       // weighted points: sorted on their bare points
       using Construct_point = typename GT::Construct_point_2;
@@ -1588,7 +1591,8 @@ std::size_t insert(InputIterator first, InputIterator last, Tr& tr)
       using Pmap = boost::function_property_map<Construct_point, Point, Bare>;
       using Sort_traits = Spatial_sort_traits_adapter_2<GT, Pmap>;
       spatial_sort(points.begin(), points.end(),
-                   Sort_traits(Pmap(tr.geom_traits().construct_point_2_object()), tr.geom_traits()));
+                   Sort_traits(Pmap(tr.geom_traits().construct_point_2_object()), tr.geom_traits()),
+                   CGAL::internal::Fast_hilbert_sort_policy_2<GT>());
     }
     reserve(points.size());
     insert_all(points.cbegin(), points.cend());
