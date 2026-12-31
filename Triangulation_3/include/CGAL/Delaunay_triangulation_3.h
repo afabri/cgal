@@ -23,6 +23,7 @@
 
 #include <CGAL/Delaunay_triangulation_cell_base_3.h>
 #include <CGAL/Triangulation_3.h>
+#include <CGAL/Spatial_sorting/internal/fast_hilbert_sort_policy.h>
 
 #include <CGAL/iterator.h>
 #include <CGAL/Location_policy.h>
@@ -350,7 +351,8 @@ public:
 
     size_type n = number_of_vertices();
     std::vector<Point> points(first, last);
-    spatial_sort<Concurrency_tag>(points.begin(), points.end(), geom_traits());
+    typedef CGAL::internal::Fast_hilbert_sort_policy_3<Geom_traits, Concurrency_tag> Sort_policy;
+    spatial_sort<Concurrency_tag>(points.begin(), points.end(), geom_traits(), Sort_policy());
 
     // Parallel
 #ifdef CGAL_LINKED_WITH_TBB
@@ -426,8 +428,10 @@ private:
     typedef typename Pointer_property_map<Point>::type Pmap;
     typedef Spatial_sort_traits_adapter_3<Geom_traits,Pmap> Search_traits;
 
+    typedef CGAL::internal::Fast_hilbert_sort_policy_3<Geom_traits, Concurrency_tag> Sort_policy;
     spatial_sort<Concurrency_tag>(indices.begin(), indices.end(),
-                                  Search_traits(make_property_map(points),geom_traits()));
+                                  Search_traits(make_property_map(points),geom_traits()),
+                                  Sort_policy());
 
 #ifdef CGAL_LINKED_WITH_TBB
     if(this->is_parallel())

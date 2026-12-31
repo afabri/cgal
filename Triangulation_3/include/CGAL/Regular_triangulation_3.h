@@ -31,6 +31,7 @@
 #endif
 
 #include <CGAL/Triangulation_3.h>
+#include <CGAL/Spatial_sorting/internal/fast_hilbert_sort_policy.h>
 #include <CGAL/Regular_triangulation_vertex_base_3.h>
 #include <CGAL/Regular_triangulation_cell_base_3.h>
 #include <CGAL/STL_Extension/internal/Has_nested_type_Bare_point.h>
@@ -387,7 +388,8 @@ public:
     spatial_sort(points.begin(), points.end(),
                  Search_traits_3(
                    boost::make_function_property_map<Weighted_point, Ret, Construct_point_3>(
-                     geom_traits().construct_point_3_object()), geom_traits()));
+                     geom_traits().construct_point_3_object()), geom_traits()),
+                 CGAL::internal::Fast_hilbert_sort_policy_3<Geom_traits>());
 
     // Parallel
 #ifdef CGAL_LINKED_WITH_TBB
@@ -514,7 +516,8 @@ private:
                  Search_traits_3(
                    boost::make_function_property_map<
                      std::size_t, Ret, Access_bare_point>(accessor),
-                   geom_traits()));
+                   geom_traits()),
+                 CGAL::internal::Fast_hilbert_sort_policy_3<Geom_traits>());
 
 #ifdef CGAL_LINKED_WITH_TBB
     if(this->is_parallel())
